@@ -1,54 +1,40 @@
 .section .text
-.globl irq0_handler
-.globl irq1_handler
-.global irq3_handler
-.globl irq_default_handler
 .extern irq_handler
 
-# IRQ0 (timer)
-irq0_handler:
-	pusha
-	push $0           # Push IRQ number
-	call irq_handler
-	add $4, %esp
-	popa
+.altmacro
+.macro IRQ_STUB num
+.globl irq\num\()_handler
+irq\num\()_handler:
+	pusha               # Save all general-purpose registers
+	push $\num          # Push the specific IRQ/Interrupt number as an argument
+	call irq_handler    # Call your C function
+	add $4, %esp        # Clean up the pushed argument from the stack
 
-	movb $0x20, %al   # Send EOI to master PIC
-	outb %al, $0x20
-	iret
+	popa                # Restore registers
+	iret                # Return from interrupt
+.endm
 
-# IRQ1 (keyboard)
-irq1_handler:
-	pusha
-	push $1
-	call irq_handler
-	add $4, %esp
-	popa
+# This is stupid.
+.macro GENERATE_STUB current_i
+	IRQ_STUB %current_i
+.endm
 
-	movb $0x20, %al
-	outb %al, $0x20
-	iret
+.set i, 0
+.rept 48 
+	GENERATE_STUB i
+	.set i, i + 1
+.endr
 
-irq3_handler:
-    pusha
-    push $3           # push vector number
-    call irq_handler
-    add $4, %esp
-    popa
+.noaltmacro
 
-	# we don't need the PIC EOI because this is a ~special~ software interrupt
-    iret
-
-# Fallback for all other IRQs/exceptions
+# 3. True Default/Fallback Handler (For unexpected exceptions or unhandled vectors)
+.globl irq_default_handler
 irq_default_handler:
-	pusha
-	push $3
-	call irq_handler
-	add $4, %esp
-	popa
+	# If a completely unmapped interrupt fires, we might not know the vector
+	# via the stack, so we halt safely.
 	cli
 .halt_forever:
 	hlt
 	jmp .halt_forever
 
-# irq.s - The assembly stub that sets up and takes down the setup for the irq_handler function in interrupts.c.
+# irq.s - This little macro-filled menace handles the assembly stub of interrupts.c's irq_handler.

@@ -1,6 +1,46 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+###### yes i am using a decimal SemVer it just feels cleaner okay
+
+## Nova Muon [v0.1.9.3x] - 24-Jul-2026
+### Added
+- Cleaner Makefile interface (Progress Bars!)
+- Preemptive Scheduling
+- Alignment Macros
+- Idle & Reaper Threads
+- Scheduler freezing for the debugger
+- Manual yielding and self-blocking
+- A heap integrity check
+### Improved
+- ANSI Parser logic
+- free() Logic (I don't know how there's always an improvement)
+- sbrk() Logic (Corner case management)
+- IRQ Handler generation via macros
+- Round-robin logic
+- Input sanitation in the heap
+### Fixed
+- The Scheduler crashing after 2 context switches
+- The heap not being thread-safe
+- Thread returns triggering undefined behaviour
+- The scheduler not being thread-safe (how does one forget this???)
+- The scheduler disabling interrupts if you look at it the wrong way
+- Literally 11 different overflow bugs in the heap
+
+---
+
+## Nova Muon [v0.1.9.2x] - NOT UPLOADED
+### Added
+- Cooperative Scheduling
+- PIT Timer & Associated Driver
+### Improved
+- Memory allocation logic
+- Code organisation and compilation
+### Fixed
+- Error where free() wouldn't shrink the heap
+- Error where the Makefile wouldn't clean up all .o files
+
+---
 
 ## Nova Muon [v0.1.9.1] - 12-Sep-2025
 ### Added

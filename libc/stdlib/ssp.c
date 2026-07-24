@@ -1,6 +1,5 @@
 #include <stdint.h>
 #include <stdlib.h>
-#include <stdio.h>
 #include <sys/osname.h>
 
 uintptr_t __stack_chk_guard_var = 0;
@@ -8,7 +7,7 @@ uintptr_t *__stack_chk_guard __attribute__((weak, visibility("default"))) = &__s
 
 __attribute__((__noreturn__))
 void __stack_chk_fail(void) {
-	abort("Stack Smashing Detected", OS_NAME);
+	abort("Stack Smashing Detected");
 	while (1) {}
 	__builtin_unreachable();
 }

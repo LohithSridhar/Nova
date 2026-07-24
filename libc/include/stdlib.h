@@ -7,6 +7,7 @@
 #include <sys/cdefs.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 
 extern uintptr_t *__stack_chk_guard;
 
@@ -51,6 +52,13 @@ void print_heap_header_data(void);
  * INPUT - NULL
  * OUTPUT - NULL */
 void print_heap_memory_data(void);
+
+/* heap_check
+ * PURPOSE - Assertion - asserts that the heap's structure is as expected (a double-linked list)
+ * INPUT - NULL
+ * OUTPUT - bool result (whether the test was failed or passed)
+*/
+bool heap_check(void);
 #endif
 
 /* abs
@@ -81,10 +89,10 @@ int rand(void);
 
 /* abort (panic in case of libk usage)
  * PURPOSE - Kernel Panic
- * INPUT - char *reason, char *process_name
+ * INPUT - char *reason
  * OUTPUT - NULL */
 __attribute__((__noreturn__))
-void abort(const char*, const char*);
+void abort(const char*);
 
 // stdlib.h - One of the libc libraries. This is concerned with core system functions involving killing apps and working with
 // core heap allocation processes. It's one of the ways that you can save yourself from your own mistak- I mean segfaults.

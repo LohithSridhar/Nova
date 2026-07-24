@@ -5,7 +5,6 @@
 #define ENTRIES_PER_TABLE 1024  // 4MB per page table (1024 * 4KB)
 
 static uint32_t page_directory[1024] __attribute__((aligned(4096)));
-
 static uint32_t page_tables_array[16][1024] __attribute__((aligned(4096))); // Support up to 16 tables
 
 extern const uint32_t PAGE_PRESENT;

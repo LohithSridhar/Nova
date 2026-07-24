@@ -1,14 +1,17 @@
-#include <stdio.h>
 #include <stdlib.h>
+#include <stddef.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdio.h>
 #include <sys/osname.h>
 #include <drivers/tty.h>
 #include <drivers/keyboard.h>
+#include <drivers/timer.h>
 #include "io.h"
 #include "interrupts.h"
 #include <kernel/paging.h>
+#include <kernel/scheduler.h>
 #include <kernel/kernel_init.h>
 
 extern int heap_initialize(size_t);
@@ -121,16 +124,31 @@ inline void breakpoint(void) {
 	currently_in_breakpoint = false;
 }
 
-extern void _init(void);
+extern void timer_initialize(int);
 
 void random_init(void) { // lmao this is so simple
 	srand(timenum);
 }
 
-void kernel_init(void) {
-	_init(); // Call global constructors
+thread_t kernel_thread;
 
-	disable_interrupts();                        // External: asm cli
+void init_kernel_thread(void) {
+    uint32_t *stackptr;
+
+    // Capture current stack pointer and base pointer in assembly
+    asm volatile ("mov %%esp, %0" : "=r"(stackptr));
+
+    // Set up kernel thread
+    kernel_thread.context = NULL; // This will be done on context_switch :D
+    kernel_thread.stackbase = (uint8_t *)stackptr;
+    kernel_thread.state = THREAD_RUNNING;
+    kernel_thread.id = 0x0; // kernel thread id 0 or reserved number
+    kernel_thread.next = NULL;
+	return;
+}
+
+void kernel_init(void) {
+	disable_interrupts();
 
 	set_kernel_stack();                          // Set esp to point to proper kernel stack
 	__ssp_init(0xDEADBEEF);
@@ -143,17 +161,14 @@ void kernel_init(void) {
 	outb(0x21, 0xFC);                            // Master PIC: 11111100b = enable IRQ0, IRQ1
 	outb(0xA1, 0xFF);                            // Slave PIC: mask all
 
-	enable_interrupts();                         // External: asm sti
-
-	paging_initialize();
 	tty_initialize();
-	if (heap_initialize(128) != 0) abort("Heap Init Failure", OS_NAME);
+	if (heap_initialize(8192) != 0) abort("Heap Init Failure");
+	timer_initialize(10000);
 	keyboard_initialize();
-	return;
-}
-
-void wait(void) {
-	while (timenum != 0) {};
+	paging_initialize();
+	init_kernel_thread();
+	scheduler_initialize(1, &kernel_thread);
+	enable_interrupts();
 	return;
 }
 

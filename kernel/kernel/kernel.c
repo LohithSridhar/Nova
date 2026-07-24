@@ -3,16 +3,18 @@
 #include <string.h>
 #include <stdbool.h>
 #include <kernel/kernel_init.h>
+#include <kernel/scheduler.h>
 #include <sys/osname.h>
 
-extern void wait(void);
+extern void thread_yield(void);
 
 int malloc_test(void) {
 	printf("Welcome to the heap tester!\n");
 	printf("Testing malloc and free...\n");
 	printf("Note: go into debug mode to see the heap's state.\n");
 	printf("Currently, the heap is in the initial state.\n");
-	char temp[2] = ".";
+
+	char temp[64] = ".";
 	scanf("%s", temp);
 
 	// Allocate 32 bytes
@@ -75,19 +77,99 @@ int malloc_test(void) {
 	return 0;
 }
 
+static volatile uint32_t thread1_counter = 0;
+static volatile uint32_t thread2_counter = 0;
+static volatile uint32_t thread3_counter = 0;
+
+void thread_test_1(void) {
+	for (;;) {
+		thread1_counter++;
+		thread_yield();
+	}
+	// Thread automatically yields and terminates via thread_entry_point
+}
+
+void thread_test_2(void) {
+	for (;;) {
+		thread2_counter++;
+		thread_yield();
+	}
+}
+
+void thread_test_3(void) {
+	for (;;) {
+		thread3_counter++;
+		thread_yield();
+	}
+}
+
+void thread_test_hog(void) {
+	volatile uint32_t x = 0;
+	while (1) x++;
+}
+
+int thread_test(void) {
+	printf("Spawning 3 threads...\n");
+
+	thread1_counter = 0;
+	thread2_counter = 0;
+	thread3_counter = 0;
+
+	thread_t *t1 = create_thread(thread_test_1);
+	thread_t *t2 = create_thread(thread_test_2);
+	thread_t *t3 = create_thread(thread_test_3);
+
+	thread_t *h1 = create_thread(thread_test_hog);
+	thread_t *h2 = create_thread(thread_test_hog);
+	thread_t *h3 = create_thread(thread_test_hog);
+
+	if (!t1 || !t2 || !t3 || !h1 || !h2 || !h3) {
+		printf("Failed to create threads!\n");
+		return 1;
+	}
+
+	// Wait for both worker threads to finish incrementing their counters.
+	// The main thread yields/spins here until background threads complete.
+	printf("Waiting for threads to execute...\n");
+	
+	while ((thread1_counter < 100 && thread2_counter < 100 && thread3_counter < 100) && (thread1_counter < 50 || thread2_counter < 50 || thread3_counter < 50)) {
+		printf("%d | %d | %d\n", thread1_counter, thread2_counter, thread3_counter);
+		thread_yield();
+	}
+
+	printf("Results -> T1 progress: %d/50, T2 progress: %d/50, T3 progress: %d/50\n", thread1_counter, thread2_counter, thread3_counter);
+	printf("Note: progress might be greater than the max shown due to race conditions.\n");
+	destroy_thread(t1);
+	destroy_thread(t2);
+	destroy_thread(t3);
+	destroy_thread(h1);
+	destroy_thread(h2);
+	destroy_thread(h3);
+
+	// Verify both threads got scheduled and reached completion
+	if (thread1_counter >= 50 && thread2_counter >= 50 && thread3_counter >= 50) {
+		return 0; // Success
+	} else {
+		return 1; // Failure (Deadlock, missed context switch, or starvation)
+	}
+}
+
 void kernel_main(void) {
 	// Standard initalisation and basic bootsplash here.
 	kernel_init();
-	printf("\e[90;40mWelcome to %s\n", OS_FULL_NAME);
+	printf("\n\e[90;40mWelcome to %s\n", OS_FULL_NAME);
 	printf("To enter debug mode, press [CTRL]+[OPT/ALT]+[ESC]\e[0m\n\n");
 
 	/* Primary kernel code here. */
 
-	bool malloc_working = malloc_test();
+	bool thread_working = thread_test();
+	printf(thread_working ? "\e[91;40mThread test failed.\e[0m\n" : "\e[92;40mThread test successful!\e[0m\n");
+	printf("after thread\n");
 
-	printf(malloc_working ? "\e[91;40mTest failed.\n" : "\e[92;40mTest successful!\n");
+	bool malloc_working = malloc_test();
+	printf(malloc_working ? "\e[91;40mHeap test failed.\e[0m\n" : "\e[92;40mHeap test successful!\e[0m\n");
 	
-	printf("\e[0mMoving on...\nWould you like to play a game? ");
+	printf("Moving on...\nWould you like to play a game? ");
 
 	char temp[100];
 	scanf("%s", temp);
@@ -144,18 +226,20 @@ void kernel_main(void) {
 
 	// If guesses were recorded, print them
 	if (guesses) {
-		printf("\e[0mYour guesses were:");
-		for (int i = 0; i < attempts - 1; i++) {
-			printf(" %d,", guesses[i]);
+		if (attempts == 1) printf("\e[0mYour guess was: %d. \e[92;40mWow, only one guess?! Very good!\e[0m\n", guesses[0]);
+		else {
+			printf("\e[0mYour guesses were:");
+			for (int i = 0; i < attempts - 1; i++) {
+				printf(" %d,", guesses[i]);
+			}
+			printf(" and %d.\n", guesses[attempts - 1]);
 		}
-		if (attempts == 1) printf(" %d. \e[92;40mWow, only one guess?! Very good!\e[0m\n", guesses[0]);
-		else printf(" and %d.\n", guesses[attempts - 1]);
 		free(guesses);
 	}
 
-	abort(won ? "Congratulations, you won!" : "You failed.", OS_NAME);
-
-	return;
+	abort(won ? "Congratulations, you won!" : "You failed.");
+	// IMPORTANT: NEVER PUT RETURN HERE. THIS IS THE MASTER THREAD, MEANING THAT A RETURN OF THIS SHOULD NEVER HAPPEN. THIS SHOW EITHER ENDS IN A SHUTDOWN OR ABORT.
+	// Why didn't I put __noreturn__? I have no idea!
 }
 
 // kernel.c - Our main man! This file is what will eventually contain the main loop that works with the user to form the OS.

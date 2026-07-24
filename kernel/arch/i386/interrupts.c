@@ -4,9 +4,11 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <drivers/timer.h>
 #include <drivers/keyboard.h>
 #include <kernel/kernel_init.h>
 #include <kernel/neutrino.h>
+#include <kernel/scheduler.h>
 
 #define PIC1_COMMAND 0x20
 #define PIC1_DATA    0x21
@@ -70,28 +72,26 @@ static inline void idt_load(void* idt_ptr) {
 }
 
 void irq_handler(int irq_num) {
+	outb(0x20, 0x20); // This needs to be here, as a thread switch before this would lead to interupts being disabled
+	if (irq_num >= 8) outb(0xA0, 0x20);
 	switch (irq_num) {
 		case 0:
-			if (timenum < 100) {
-				timenum++;
-			} else {
-				timenum = 0;
-			}
-
-			if (in_a_breakpoint() && !currently_in_a_breakpoint()) breakpoint();
+			timer_interrupt();
 			break;
 		case 1:
 			keyboard_interrupt();
 			break;
 		case 3:
 			if (in_a_breakpoint()) {
-				enter_neutrino();
+				create_thread(enter_neutrino); // This will automatically put it as next-in-line for our scheduler
 			} else {
+				printf("UNHANDLED EXCEPTION/INTERRUPT: 0x%X\n", irq_num);
 				__stack_chk_fail(); // SSP Calls the Debugger for some reason?
 			}
 			break;
 		default:
 			printf("UNKNOWN INTERRUPT (NUMBER 0x%X)", irq_num);
+			__stack_chk_fail();
 	}
 }
 

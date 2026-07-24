@@ -8,66 +8,50 @@
 #include <stdint.h>
 #if defined(__is_libk)
 #include <drivers/tty.h>
+#include "../../../kernel/arch/i386/interrupts.h" // FIXME: Please add thread-safety functions instead of having to use asm instructions
 #endif
 typedef bool (*putchar_func_t)(char ch, void* ctx);
 
 #if defined(__is_libk)
+static const tty_color_t color_lookup[] = {
+    0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15
+};
 bool ANSI_parse(const char* ANSI_escape_sequence) {
-	size_t escseq_length = strlen(ANSI_escape_sequence);
-	int current_argument = 0;
-	switch (ANSI_escape_sequence[escseq_length - 1]) {
-		case 'm':
-			while (*ANSI_escape_sequence != 'm') {
-				current_argument = 0;
-				while (*ANSI_escape_sequence != ';' && *ANSI_escape_sequence != 'm') {
-					current_argument = current_argument * 10 + (*ANSI_escape_sequence - '0');
-					ANSI_escape_sequence++;
-				}
-				ANSI_escape_sequence++;
-				if (current_argument >= 108 || current_argument < 0) break;
-				switch (current_argument) {
-					case 0: tty_setcolor(entry_color(TTY_COLOR_WHITE, TTY_COLOR_BLACK)); break;
-					case 1: tty_setcolor(tty_getcolor() + 8); break;
-					case 30: tty_setcolor(entry_color(TTY_COLOR_BLACK, tty_getcolor() >> 4)); break;
-					case 31: tty_setcolor(entry_color(TTY_COLOR_RED, tty_getcolor() >> 4)); break;
-					case 32: tty_setcolor(entry_color(TTY_COLOR_GREEN, tty_getcolor() >> 4)); break;
-					case 33: tty_setcolor(entry_color(TTY_COLOR_YELLOW, tty_getcolor() >> 4)); break;
-					case 34: tty_setcolor(entry_color(TTY_COLOR_BLUE, tty_getcolor() >> 4)); break;
-					case 35: tty_setcolor(entry_color(TTY_COLOR_MAGENTA, tty_getcolor() >> 4)); break;
-					case 36: tty_setcolor(entry_color(TTY_COLOR_CYAN, tty_getcolor() >> 4)); break;
-					case 37: tty_setcolor(entry_color(TTY_COLOR_WHITE, tty_getcolor() >> 4)); break;
-					case 40: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_BLACK)); break;
-					case 41: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_RED)); break;
-					case 42: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_GREEN)); break;
-					case 43: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_YELLOW)); break;
-					case 44: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_BLUE)); break;
-					case 45: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_MAGENTA)); break;
-					case 46: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_CYAN)); break;
-					case 47: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_WHITE)); break;
-					case 90: tty_setcolor(entry_color(TTY_COLOR_GRAY, tty_getcolor() >> 4)); break;
-					case 91: tty_setcolor(entry_color(TTY_COLOR_BRIGHT_RED, tty_getcolor() >> 4)); break;
-					case 92: tty_setcolor(entry_color(TTY_COLOR_BRIGHT_GREEN, tty_getcolor() >> 4)); break;
-					case 93: tty_setcolor(entry_color(TTY_COLOR_BRIGHT_YELLOW, tty_getcolor() >> 4)); break;
-					case 94: tty_setcolor(entry_color(TTY_COLOR_BRIGHT_BLUE, tty_getcolor() >> 4)); break;
-					case 95: tty_setcolor(entry_color(TTY_COLOR_BRIGHT_MAGENTA, tty_getcolor() >> 4)); break;
-					case 96: tty_setcolor(entry_color(TTY_COLOR_BRIGHT_CYAN, tty_getcolor() >> 4)); break;
-					case 97: tty_setcolor(entry_color(TTY_COLOR_BRIGHT_WHITE, tty_getcolor() >> 4)); break;
-					case 100: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_GRAY)); break;
-					case 101: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_BRIGHT_RED)); break;
-					case 102: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_BRIGHT_GREEN)); break;
-					case 103: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_BRIGHT_YELLOW)); break;
-					case 104: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_BRIGHT_BLUE)); break;
-					case 105: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_BRIGHT_MAGENTA)); break;
-					case 106: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_BRIGHT_CYAN)); break;
-					case 107: tty_setcolor(entry_color(tty_getcolor() & 0xF, TTY_COLOR_BRIGHT_WHITE)); break;
-					default: break; // Unsupported
-				}
-			}
-			break;
-		default:
-			return false;
-	}
-	return true;
+    size_t escseq_length = strlen(ANSI_escape_sequence);
+    if (escseq_length == 0 || ANSI_escape_sequence[escseq_length - 1] != 'm') {
+        return false; // Invalid escape sequence
+    }
+
+    int current_argument = 0;
+    const char *p = ANSI_escape_sequence;
+
+    while (*p && *(p-1) != 'm') {
+        if (isdigit(*p)) {
+            current_argument = current_argument * 10 + (*p - '0');
+        } else if (*p == ';' || *p == 'm') {
+            if (current_argument < 108 && current_argument >= 0) {
+                uint8_t fg = tty_getcolor() & 0xF;
+                uint8_t bg = tty_getcolor() >> 4;
+
+                if (current_argument == 0) {
+                    tty_setcolor(entry_color(TTY_COLOR_WHITE, TTY_COLOR_BLACK));
+                } else if (current_argument == 1) {
+                    tty_setcolor(tty_getcolor() + 8);
+                } else if (current_argument < 38 && current_argument >= 30) {
+                    tty_setcolor(entry_color(color_lookup[current_argument-30], bg));
+                } else if (current_argument < 48 && current_argument >= 40) {
+                    tty_setcolor(entry_color(fg, color_lookup[current_argument-40]));
+                } else if (current_argument < 98 && current_argument >= 90) {
+                    tty_setcolor(entry_color(color_lookup[current_argument-82], bg));
+                } else if (current_argument < 108 && current_argument >= 100) {
+                    tty_setcolor(entry_color(fg, color_lookup[current_argument-92]));
+                } // Others are unsupported
+            }
+            current_argument = 0;
+        }
+        p++;
+    }
+    return true;
 }
 #else
 static bool ANSI_parse(const char *ANSI_escape_sequence) { return false; }
@@ -126,9 +110,10 @@ static bool putc_context(char ch, print_context_t* pc) {
 }
 
 static int vkprintf(print_context_t* pc, const char* format, va_list args) {
+	disable_interrupts();
 	pc->written = 0;
 	while (*format != '\0') {
-		if (pc->ansi_enabled && format[0] == '\x1B' && format[1] == '[') {
+		if (pc->ansi_enabled && format[0] == '\e' && format[1] == '[') {
 			// Parse ANSI escape sequence
 			format += 2;
 			char ANSI_esc_sequence[32] = "";
@@ -143,7 +128,7 @@ static int vkprintf(print_context_t* pc, const char* format, va_list args) {
 
 			if (!ANSI_parse(ANSI_esc_sequence)) {
 				// If not handled, print raw escape sequence
-				putc_context('\x1B', pc);
+				putc_context('\e', pc);
 				putc_context('[', pc);
 				for (int j = 0; j < i; j++) {
 					putc_context(ANSI_esc_sequence[j], pc);
@@ -303,6 +288,7 @@ static int vkprintf(print_context_t* pc, const char* format, va_list args) {
 		}
 	}
 
+	enable_interrupts();
 	return pc->written;
 }
 

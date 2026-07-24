@@ -1,4 +1,4 @@
-# Nova Muon (v0.1.9.1)
+# Nova Muon (v0.1.9.2)
 
 _A hobby operating system for x86, featuring plug-and-play libc, kernel, and drivers. Made for educational use by me, Lohith._
 
@@ -64,22 +64,22 @@ make clean
 ```
 _Or, if you want to run and clean quickly,_ `make cycle`.
 
-Remember to clean after running the program if making changes, as `make iso` assumes that no `.o` or `.d` files exist yet.
+Remember to clean after running the program if making changes, as `make iso` assumes that no `*.o` or `*.d` files exist yet.
+
 ---
 
 ## Roadmap
 
-- [x] Internal Kernel Debugger
-- [x] Basic Timer Functions (`rand`, `srand`)
-- [x] Expanded libc/k (`str(n)dup`, `memccpy`, `atoi`, `sprintf`)
 - [x] Optimisation of I/O (also added holding keys for the PS/2)
 - [x] SSP and Improved Safety and Privacy features
 - [x] Improved printf and scanf architecture (for futureproofing with FILE type)
 - [x] New Name! (Muon)
-- [ ] Basic Non-Switching Paging
+- [x] Basic Non-Switching Paging
+- [ ] Multithreading
 - [ ] Best-Fit Memory Management
 - [ ] Improved IKD with Stack Traceback
-- [ ] Multithreading
+- [ ] New Name (again) (Quark)
+- [ ] Disk Driver
 
 ---
 

@@ -1,4 +1,5 @@
 #include <kernel/neutrino.h>
+#include <kernel/scheduler.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +14,7 @@
 
 extern void print_heap_header_data(void);
 extern void print_heap_memory_data(void);
+extern bool heap_check(void);
 
 void print_memory(void *addr, size_t len) {
 	uint8_t *p = (uint8_t *)addr;
@@ -65,57 +67,63 @@ int convert_to_hex(int value) {
 }
 
 void debugger() {
-	bool exit = false;
 	char command[15];
 	char arg1[12];
 	unsigned int arg2 = 0;
 	unsigned int arg3 = 1;
-	while (!exit) {
-		printf("\x1B[32;40mroot> \x1B[0m");
+	while (1) {
+		printf("\e[32;40mroot> \e[0m"); // TODO: think of something creative to put here
 		scanf("%s %s %X %X", command, arg1, &arg2, &arg3);
 		for (int i = 0; command[i] != '\0'; i++) command[i] = tolower(command[i]);
 		for (int i = 0; arg1[i] != '\0'; i++) arg1[i] = tolower(arg1[i]);
-		printf("\x1B[94;40m");
+		printf("\e[94;40m");
 		if (!strcmp(command, "exit") || !strcmp(command, "quit") || !strcmp(command, "continue") || !strcmp(command, "c")) {
-			exit = true;
 			break;
 		} else if ((!strcmp(command, "print") || !strcmp(command, "p"))&& *arg1) {
 			if (!strcmp(arg1, "heap_headers") || !strcmp(arg1, "heapheaders") || !strcmp(arg1, "heap-headers") ||
 			!strcmp(arg1, "hh")) {printf("printing heap header data...\n"); print_heap_header_data();}
-			if (!strcmp(arg1, "heap_memory") || !strcmp(arg1, "heapmemory") || !strcmp(arg1, "heap-memory") ||
+			else if (!strcmp(arg1, "heap_memory") || !strcmp(arg1, "heapmemory") || !strcmp(arg1, "heap-memory") ||
 			!strcmp(arg1, "hm")) {printf("printing heap memory data...\n"); print_heap_memory_data();}
 			else if (!strcmp(arg1, "registers") || !strcmp(arg1, "regs") || !strcmp(arg1, "reg") ||
 			!strcmp(arg1, "r")) {printf("printing registers...\n"); print_registers();}
 			else if (!strcmp(arg1, "memory") || !strcmp(arg1, "mem") || !strcmp(arg1, "m")) {printf("printing memory...\n");
 			printf("0d%p 0x%X\n", (void *) arg2, (size_t) arg3); print_memory((void *) arg2, (size_t) arg3);}
 			else if (!strcmp(arg1, "stack") || !strcmp(arg1, "s")) {printf("printing stack...\n"); print_stack();}
+			else printf("\e[35mprint: unrecognised subcommand: \e[91m%s\e[35m\nType \"help\" for valid subcommands.\n", arg1);
 		} else if (!strcmp(command, "convert") || !strcmp(command, "conv") || !strcmp(command, "cnv")) {
 			if (!strcmp(arg1, "hexadecimal") || !strcmp(arg1, "hex") || !strcmp(arg1, "h"))
 				printf("hexadecimal(%X) = 0x%X\n", arg2, convert_to_hex(arg2));
-			if (!strcmp(arg1, "decimal") || !strcmp(arg1, "dec") || !strcmp(arg1, "d"))
+			else if (!strcmp(arg1, "decimal") || !strcmp(arg1, "dec") || !strcmp(arg1, "d"))
 				printf("decimal(0x%X) = %d\n", arg2, arg2);
+			else printf("\e[35mconvert: unrecognised base: \e[91m%s\e[35mtype \"help\" for valid bases.\n", arg1);
 		} else if (!strcmp(command, "abort") || !strcmp(command, "panic")) {
-			abort("Neutrino caused panic.", OS_NAME);
+			abort("Neutrino caused panic.");
 		} else if (!strcmp(command, "version") || !strcmp(command, "ver") || !strcmp(command, "v")) {
 			printf("%s version %s\n", OS_NAME, OS_VERSION);
+		} else if (!strcmp(command, "assert") || !strcmp(command, "ass") || !strcmp(command, "a")) {
+			if (!strcmp(arg1, "heap_integrity") || !strcmp(arg1, "heapintegrity") || !strcmp(arg1, "heap-integrity") ||
+			!strcmp(arg1, "hi")) {printf("Asserting heap integrity...\n"); printf(heap_check() ? "\e[92mHeap is working as expected!\e[0m\n" : "\e[91mHeap is corrupted.\e[0m\n");}
+			else printf("\e[35massert: unrecognised assertion: \e[91m%s\e[35m\nType \"help\" for valid subcommands.\n", arg1);
 		} else if (!strcmp(command, "help") || !strcmp(command, "man") || !strcmp(command, "h")) {
 			printf("Neutrino - IKD for NovaOS - Manual\n");
 			printf("Available commands:\nexit/quit/continue/c - quit Neutrino and continues the program.\n");
 			printf("help/man/h - print out this instruction manual.\nabort/panic - cause a kernel panic.\n");
 			printf("version/ver/v - print the name and version number of the OS.\n");
 			printf("convert/conv/cnv - convert between base-16 and base-10 based on next argument:\n");
-			printf("\x1B[34;40m\thexadecimal/hex/h - convert a base-10 number to base-16.\n");
+			printf("\e[34;40m\thexadecimal/hex/h - convert a base-10 number to base-16.\n");
 			printf("\tdecimal/dec/d - convert a base-16 number to base-10.\n");
-			printf("\x1B[94;40mprint/p - print relevant data. Available print subcommands:\n");
-			printf("\x1B[34;40m\tstack/s - print stack region.\n\tregisters/regs/reg/r - print registers.\n");
+			printf("\e[94;40mprint/p - print relevant data. Available print subcommands:\n");
+			printf("\e[34;40m\tstack/s - print stack region.\n\tregisters/regs/reg/r - print registers.\n");
 			printf("\tmemory - print memory region based on next arguments:\n\t\tmemory region start\n\t\tmemory region size\n");
 			printf("\theap_headers/hh - print the header information of all heap blocks.\n\theap_memory/hm - ");
 			printf("print the header and memory info of the blocks.\n");
-			printf("\x1B[94;40mNote that any underscores (_) are interchangable with dashes (-) or nothing ().\n");
+			printf("\e[94;40massert/ass/a - assert the integrity of system processes. Available assertions:\n");
+			printf("\e[34;40m\theap_integrity/hi - assert the stability of the heap.\n");
+			printf("\e[94;40mNote that any underscores (_) are interchangable with dashes (-) or nothing ().\n");
 		} else {
-			printf("\x1B[35;40mInvalid command: ");
-			printf("\x1B[91;40m%s\n", command);
-			printf("\x1B[35;40mType \"help\" for valid commands.\n");
+			printf("\e[35;40mUnrecognised command: ");
+			printf("\e[91;40m%s\n", command);
+			printf("\e[35;40mType \"help\" for valid commands.\n");
 		}
 	}
 	return;
@@ -125,12 +133,14 @@ extern void neutrino_init(void);
 extern void neutrino_fini(void);
 
 void enter_neutrino() {
+	scheduler_freeze();
 	neutrino_init();
-	printf("\x1B[90;40m%s - Neutrino, the Internal Kernel Debugger\n", OS_NAME);
+	printf("\e[90;40m%s - Neutrino, the Internal Kernel Debugger\n", OS_NAME);
 
 	debugger();
 
 	neutrino_fini();
+	scheduler_release();
 	return;
 }
 

@@ -18,8 +18,7 @@ typedef enum {
     TTY_COLOR_BRIGHT_RED,
     TTY_COLOR_BRIGHT_MAGENTA,
     TTY_COLOR_BRIGHT_YELLOW,
-    TTY_COLOR_BRIGHT_WHITE,
-    TTY_COLOR_DEFAULT = 15 // Used as a default/fallback
+    TTY_COLOR_BRIGHT_WHITE = 15 // Used as a default/fallback
 } tty_color_t;
 
 /* entry_color

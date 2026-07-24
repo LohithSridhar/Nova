@@ -6,6 +6,8 @@
 #include <string.h>
 #if defined (__is_libk)
 #include <kernel/neutrino.h>
+#include <kernel/params.h>
+#include "../../../kernel/arch/i386/interrupts.h" // FIXME: Please add thread-safety functions instead of having to use asm instructions
 #endif
 
 // NOTE: The heap's max size is 1 MB
@@ -24,15 +26,38 @@ typedef struct header {
 	bool is_free;
 	struct header *next;
 	struct header *prev;
-} header_t;
+} __attribute__((aligned(ALIGNMENT))) header_t;
 
 static header_t *first_block;
 static header_t *last_block;
 static bool heap_is_init;
 
+// NOTE: If we want, we may add a magic number to the header to make most corruption detections O(1) instead of O(n)
+static header_t *check_ptr_is_valid_header(void *ptr) {
+	// Check if this is a valid block
+	header_t *checked_block = ((header_t *) ptr) - 1;
+	if ((void*)checked_block < heap_start || (void*)checked_block >= heap_end) return NULL; // OoB error
+	if (checked_block->is_free || (uint8_t *)checked_block + sizeof(header_t) + checked_block->size > (uint8_t *)heap_top ||
+		checked_block->size < 1 || checked_block->size % ALIGNMENT != 0) return NULL; // Invalid block error
+	header_t *current_block = first_block;
+	bool found = false;
+	while (current_block) {
+		if (current_block == checked_block) {
+			found = true;
+			break;
+		}
+		current_block = current_block->next;
+	} if (!found) return NULL; // This is all to prevent programs from breaking the heap with fake headers
+
+	return checked_block;
+}
+
+// libc is going to be so painful...
 #if defined(__is_libk)
 int heap_initialize(size_t _heap_min_size) {
+	disable_interrupts();
 	if (_heap_min_size > heap_max_size || _heap_min_size < sizeof(header_t) + 1) {
+		enable_interrupts();
 		return -1;
 	}
 	heap_min_size = _heap_min_size;
@@ -44,41 +69,58 @@ int heap_initialize(size_t _heap_min_size) {
 	first_block->prev = NULL;
 	last_block = first_block;
 	heap_is_init = true;
+	enable_interrupts();
 	return 0;
 }
-#endif
 
 static void *sbrk(size_t increment) {
-	if (!heap_is_init) return NULL;
-	if ((increment + sizeof(header_t) + (uint8_t *) heap_top) >= ((uint8_t *) heap_end)) return NULL;
-	size_t new_block_size = sizeof(header_t) + increment;
-	if ((uint8_t *) heap_top + new_block_size > (uint8_t *) heap_end) {
-		return NULL; // OoB Error
-	}
+	if (!heap_is_init || increment == 0 || increment > SIZE_MAX - (ALIGNMENT - 1)) return NULL;
+
+	size_t aligned_inc = ALIGN_UP(increment, ALIGNMENT);
+	if (aligned_inc > SIZE_MAX - sizeof(header_t)) return NULL;
+	size_t total_needed = sizeof(header_t) + aligned_inc;
+
+	uint8_t *current_top = (uint8_t *)heap_top;
+	uint8_t *next_top = current_top + total_needed;
+	// Bounds check against max physical heap limit
+	if (next_top > (uint8_t *)heap_end) return NULL; // Out of Memory
 	
 	header_t *new_block = (header_t *) heap_top;
-	new_block->size = increment;
+	new_block->size = aligned_inc;
 	new_block->is_free = false;
 	new_block->next = NULL;
 	new_block->prev = last_block;
 
 	if (last_block) last_block->next = new_block;
-	if (!last_block) first_block = new_block; // The heap is empty
+	else first_block = new_block; // The heap is empty
 	last_block = new_block;
-	heap_size += new_block_size;
-	return (void *) (new_block + 1);
+	heap_size += total_needed;
+	
+	return (void *) (new_block);
 }
 
 void *malloc(size_t size) {
-	if (!heap_is_init) return NULL; // init the heap first lmao
+	disable_interrupts();
+	if (!heap_is_init) {
+		enable_interrupts();
+		return NULL; // init the heap first lmao
+	}
+
+	if (size == 0 || size > SIZE_MAX - (ALIGNMENT - 1)) {
+		enable_interrupts();
+		return NULL;
+	}
+
+	size = ALIGN_UP(size, ALIGNMENT);
+
 	header_t *current_block = first_block;
 	while (current_block) {
 		if (current_block->is_free && current_block->size >= size) {
 			// We have a winner!
 			// WELCOME TO POINTER HELL
 			size_t leftover_size = current_block->size - size;
-			if ((leftover_size) >= sizeof(header_t) + 1) {
-				header_t *new_block = (header_t *) (current_block + sizeof(header_t) + size);
+			if (leftover_size >= sizeof(header_t) + ALIGNMENT) {
+				header_t *new_block = (header_t *) ((char *)current_block + sizeof(header_t) + size);
 				new_block->size = leftover_size - sizeof(header_t);
 				new_block->is_free = true;
 				new_block->next = current_block->next;
@@ -92,6 +134,7 @@ void *malloc(size_t size) {
 			}
 
 			current_block->is_free = false;
+			enable_interrupts();
 			return (void *) (current_block + 1);
 		} else {
 			current_block = current_block->next;
@@ -99,46 +142,63 @@ void *malloc(size_t size) {
 	}
 
 	// Current heap isn't suitable. Let's E X P A N D the heap
-	void *new_mem = sbrk(size);
+	if (last_block == NULL) {
+		enable_interrupts();
+		return NULL; // woooow nice corrupted heap wonder how that happened
+	}
+	void *new_mem = sbrk(last_block->is_free ? (size - last_block->size) : size);
 	if (new_mem) {
-		// Great, we have a new block
-		header_t *sbrk_block = (header_t *)new_mem;
-		// We don't need to set is_free, as sbrk did that.
-		sbrk_block->size = size;
-		return (void *) (sbrk_block + 1);
+		if (last_block == NULL || !last_block->prev || !last_block->prev->is_free) {
+			// Great, we have a new block
+			header_t *sbrk_block = (header_t *)new_mem;
+			// We don't need to set is_free, as sbrk did that.
+			sbrk_block->size = size;
+			enable_interrupts();
+			return (void *) (sbrk_block + 1);
+		} else {
+			if (last_block->prev) {
+				last_block->prev->size = size;
+				last_block->prev->next = NULL; // Merge the two blocks
+				last_block = last_block->prev;
+				heap_size -= sizeof(header_t);
+			}
+			last_block->is_free = false;
+			enable_interrupts();
+			return (void *) (last_block + 1);
+		}
 	}
 
 	// No more heap memory :( (probably heapspam, call free())
+	enable_interrupts();
 	return NULL;
 }
 
 int free(void *ptr) {
-	if (!heap_is_init || !ptr) return -1;
-	// Check if this is a valid block
-	header_t *freed_block = ((header_t *) ptr) - 1;
-	if ((void*)freed_block < heap_start || (void*)freed_block >= heap_end) return -2; // OoB error
-	freed_block -= ((uintptr_t) freed_block) % (__alignof__(header_t));
-	if (freed_block->is_free || freed_block->size > heap_size || freed_block->size < 1) return -4; // Invalid block error
-	header_t *current_block = first_block;
-	bool found = false;
-	while (current_block) {
-		if (current_block == freed_block) {
-			found = true;
-			break;
-		}
-		current_block = current_block->next;
-	} if (!found) return -5; // This is all to prevent programs from breaking the heap with fake headers
+	disable_interrupts();
+	if (!heap_is_init || ptr == NULL) {
+		enable_interrupts();
+		return -1;
+	}
+	
+	header_t *freed_block = check_ptr_is_valid_header(ptr);
+	if (freed_block == NULL) {
+		enable_interrupts();
+		return -1; // Stop lying to me
+	}
 
 	freed_block->is_free = true;
 	if (freed_block->next) {
 		if (freed_block->next->is_free) {
 			// Merge this block and the next
 			freed_block->size += freed_block->next->size + sizeof(header_t);
+			header_t *old_next = freed_block->next;
 			freed_block->next = freed_block->next->next;
+			old_next->prev = NULL; // DESTROY THE EVIDENCE!
+			old_next->next = NULL;
 			if (freed_block->next) freed_block->next->prev = freed_block;
 			// This dereferences the block after this, practically removing it from the heap.
 			// We know that the block after this is used, so we don't need to bother about that.
-			if (!(freed_block->next)) last_block = freed_block;
+			if (freed_block->next == NULL) last_block = freed_block;
 		}
 	}
 
@@ -150,19 +210,34 @@ int free(void *ptr) {
 			if (freed_block->next) freed_block->next->prev = freed_block->prev;
 			// See the code for the ->next merge check for more info
 			// That was painful to write.
-			if (!(freed_block->prev->next)) last_block = freed_block->prev;
+			if (freed_block->prev->next == NULL) last_block = freed_block->prev;
 		}
 	}
 
+	if (heap_size > heap_min_size && last_block->is_free) {
+		// shrink the heap if possible
+		size_t heap_excess = heap_size - heap_min_size;
+		if (last_block->size < heap_excess && last_block->prev) {
+				heap_size -= sizeof(header_t) + last_block->size;
+				last_block = last_block->prev;
+				last_block->next = NULL;
+		} else {
+			last_block->size -= heap_excess;
+			heap_size -= heap_excess;
+		}
+	}
+
+	enable_interrupts();
 	return 0;
 }
+#endif
 
 void *calloc(size_t nmemb, size_t size) {
-	size_t compat_nmemb = nmemb != 0 ? nmemb : 1;
-	size_t compat_size = size != 0 ? size : 1;
-	size_t total = compat_nmemb * compat_size;
+	if (nmemb == 0 || size == 0) return NULL;
+	if (size > SIZE_MAX / nmemb) return NULL; // overflow attempted
+	size_t total = nmemb * size;
 	if (total >= heap_max_size - heap_size) return NULL;
-	if (compat_nmemb != 0 && total / compat_nmemb != compat_size) return NULL;
+	if (nmemb != 0 && total / nmemb != size) return NULL;
 	void *ptr = malloc(total);
 	if (ptr) {
 		memset(ptr, 0, total);
@@ -171,9 +246,12 @@ void *calloc(size_t nmemb, size_t size) {
 }
 
 void *realloc(void *ptr, size_t new_size) {
-	if (!ptr) return malloc(new_size);
+	if (ptr == NULL) return new_size ? malloc(new_size) : NULL;
 	if (new_size == 0) {free(ptr); return NULL;} // We assume realloc(0) means "free the block"
-	header_t *hdr = ((header_t*)ptr) - 1;
+	header_t *hdr = check_ptr_is_valid_header(ptr);	
+	if (hdr == NULL) return NULL;
+	if (new_size > SIZE_MAX - (ALIGNMENT - 1)) return NULL;
+	new_size = ALIGN_UP(new_size, ALIGNMENT);
 	if (new_size == hdr->size) return ptr; // We don't need to do extra work.
 
 	if (new_size > hdr->size) {
@@ -183,18 +261,20 @@ void *realloc(void *ptr, size_t new_size) {
 			hdr->size += sizeof(header_t) + next->size;
 			hdr->next = next->next;
 			if (hdr->next) hdr->next->prev = hdr;
+			if (next == last_block) last_block = hdr;
 
 			size_t excess_size = hdr->size - new_size;
-			if (excess_size >= sizeof(header_t) + 1) {
+			if (excess_size >= sizeof(header_t) + ALIGNMENT) {
 				header_t *new_block = (header_t *) ((uint8_t *) ptr + new_size);
 				new_block->size = excess_size - sizeof(header_t);
 				new_block->is_free = true;
 				new_block->next = hdr->next;
 				new_block->prev = hdr;
 
-				if (hdr->next) hdr->next->prev = new_block;
 				hdr->next = new_block;
 				hdr->size = new_size;
+				if (new_block->next) new_block->next->prev = new_block;
+				if (new_block->next == NULL) last_block = new_block;
 			}
 
 			hdr->is_free = false;
@@ -203,7 +283,7 @@ void *realloc(void *ptr, size_t new_size) {
 	}
 
 	void *new_ptr = malloc(new_size);
-	if (!new_ptr) return NULL;
+	if (new_ptr == NULL) return NULL;
 	size_t copy_size = hdr->size < new_size ? hdr->size : new_size;
 	memcpy(new_ptr, ptr, copy_size);
 	free(ptr);
@@ -226,10 +306,46 @@ void print_heap_memory_data() { // NOTE: ALSO A DEBUG FUNCTION
 	header_t *current_block = first_block;
 	while (current_block) {
 		printf("Block %p size %zu is_free %d\n", current_block, current_block->size, current_block->is_free);
-		print_memory((void *) current_block, sizeof(header_t) + (size_t) current_block->size);
+		if ((size_t) current_block->size < 112) {
+			print_memory((void *) current_block, sizeof(header_t) + (size_t) current_block->size);
+		} else {
+			print_memory((void *) current_block, 128);
+			printf("                 Omitted %d bytes of memory for readability.\n", (size_t) current_block->size - 112);
+		}
 		current_block = current_block->next;
 	}
 	return;
+}
+bool heap_check(void) {
+	header_t *current = first_block;
+	header_t *previous = NULL;
+	size_t calculated_size = 0;
+
+	// We need to do cycle detection first because otherwise while (current) gets stuck in a loop
+	header_t *faster_current = first_block;
+	while (faster_current && faster_current->next) {
+		current = current->next;
+		faster_current = faster_current->next->next;
+		if (current == faster_current) return false; // we have a cycle!
+	}
+
+	current = first_block;
+	while (current) {
+		if (current->prev != previous) return false; // Double-Linkedness Check
+		if ((uintptr_t) current % ALIGNMENT || current->size % ALIGNMENT) return false; // Alignment Checks
+		if (current->next && current->next->prev != current) return false; // Sanity check 1
+		if (current->prev && current->prev->next != current) return false; // Sanity check 2
+		if ((uint8_t *)current + sizeof(header_t) + current->size > (uint8_t *) heap_top) return false; // Header size check
+		if ((uint8_t *) current < (uint8_t *) heap_start || (uint8_t *) current >= (uint8_t *) heap_top) return false; // OoB check
+		calculated_size += sizeof(header_t) + current->size;
+
+		previous = current;
+		current = current->next;
+	}
+
+	if (last_block != previous || calculated_size != heap_size) return false;
+
+	return true;
 }
 #endif
 

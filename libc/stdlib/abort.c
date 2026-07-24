@@ -1,21 +1,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 #if defined(__is_libk)
+#include <sys/osname.h>
 extern void halt(void);
 #endif
 
 __attribute__((__noreturn__))
-void abort(const char* cause, const char *process_name) {
+void abort(const char* cause) {
 #if defined(__is_libk)
 	// TODO: Add proper kernel panic.
-	printf("\x1B[31;40m%s: kernel: PANIC: abort()\n", process_name);
-	printf("\x1B[1mCause: %s\n", cause);
-	printf("\x1B[30;101m%s\n", "FATAL ERROR");
-	printf("\x1B[0;31m%s\n", "Restart the machine to reset the system.");
+	printf("\e[31;40m%s: kernel: PANIC: abort()\n", OS_NAME);
+	printf("\e[1mCause: %s\n", cause);
+	printf("\e[30;101m%s\n", "FATAL ERROR");
+	printf("\e[0;31m%s\n", "Restart the machine to reset the system.");
 	halt();
 #else
 	// TODO: Abnormally terminate the process as if by SIGABRT.
-	printf("%s: abort() due to cause:%s\n", process_name, cause);
+	printf("Program: abort() due to cause:%s\n", cause);
 #endif
 	while (1) {};
 	__builtin_unreachable();

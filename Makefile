@@ -1,9 +1,10 @@
 HOST?=i686-elf
 SCREEN?=vga
 KEYBOARD?=ps2
+TIMER?=pit
 OS_SUBNAME?=Muon
 OSNAME?=Nova $(OS_SUBNAME)
-OSVERSION?=v0.1.9.1
+OSVERSION?=v0.1.9.3
 ISONAME?=Nova$(OS_SUBNAME).iso
 OSFULLNAME?=$(OSNAME) ($(OSVERSION))
 BOOTSPLASH?=false
@@ -23,10 +24,52 @@ BOOTDIR=/boot
 LIBDIR=$(EXEC_PREFIX)/lib
 INCLUDEDIR=$(PREFIX)/include
 
-CFLAGS=-O2 -fstack-protector-strong -g2
+CFLAGS=-O2 -g2 -m32
 CPPFLAGS=
 LDFLAGS=
 LIBS=
+VERBOSE:=0
+SHELL_WIDTH := 60
+
+ifeq ("$(VERBOSE)","1")
+# We don't need progress bars if we're printing everything.
+define PROGRESS_BAR
+	:
+endef
+VMAKE_FLAGS=
+else
+# format: $(call PROGRESS_BAR tasks_done all_tasks current_task_name)
+# if tasks_done=-1 will print full bar
+define PROGRESS_BAR
+	if [ $1 -lt 0 ]; then \
+		i="$2"; \
+		c='='; \
+	else \
+		i="$1"; \
+		c='>'; \
+	fi; \
+	filled=$$(( $$i * $(SHELL_WIDTH) / $2 )); \
+	[ "$$filled" -gt 0 ] || filled=1; \
+	bar=$$( \
+		printf '%*s' $$(( $$filled - 1 )) "" | tr ' ' '='; \
+		printf '%s' "$$c" \
+	); \
+	printf "\r\033[2K[%-$(SHELL_WIDTH)s] %s %3d%%" \
+		"$$bar" \
+		"$3" \
+		"$$(( $$i * 100 / $2 ))"
+endef
+VMAKE_FLAGS=-s --no-print-directory >/dev/null
+# How to use:
+# target-binaries:
+#	@for i in $(shell seq 1 $(words $(TARGET_OBJS))); do \
+#		target=$$(echo $(TARGET_OBJS) | cut -d' ' -f$$i); \
+#		$(call PROGRESS_BAR, $$i, $(words $(TARGET_OBJS)), $$(basename $$target)); \
+#		make $$target $(VMAKE_FLAGS); \
+#	done
+#	@$(call PROGRESS_BAR, -1, 1, Done)
+#	@printf "\n"
+endif
 
 # Configure the cross-compiler to use the desired system root.
 SYSROOT=sysroot/
@@ -36,7 +79,7 @@ PLAIN_CC=$(CC) --sysroot=$(SYSROOT)
 CC:=$(shell if echo "$(HOST)" | grep -Eq -- '-elf($$|-)'; then echo "$(PLAIN_CC) -isystem=$(INCLUDEDIR)"; else echo "$(PLAIN_CC)"; fi)
 
 # The only reason I'm keeping this seperate is because I have a feeling I'll need to change this for userspace.
-CFLAGS:=$(CFLAGS) -ffreestanding -Wall -Werror -Wextra
+CFLAGS:=$(CFLAGS) -ffreestanding -fno-omit-frame-pointer -Wall -Werror -Wextra
 LDFLAGS:=$(LDFLAGS)
 LIBS:=$(LIBS) -nostdlib -lk -lgcc
 ARCHDIR=arch/$(ARCH)
@@ -57,14 +100,28 @@ KERNEL_ARCH_OBJS:=$(strip $(KERNEL_ARCH_OBJS))
 ARCH_FREEOBJS:=$(strip $(ARCH_FREEOBJS))
 
 # NOTE: the video driver has the same $(SCREEN) name as the tty driver.
-DRIVER_OBJS=kernel/$(ARCHDIR)/drivers/tty/$(SCREEN)_tty.o kernel/$(ARCHDIR)/drivers/keyboard/$(KEYBOARD)_keyboard.o
+DRIVER_OBJS=\
+kernel/$(ARCHDIR)/drivers/tty/$(SCREEN)_tty.o \
+kernel/$(ARCHDIR)/drivers/keyboard/$(KEYBOARD)_keyboard.o \
+KERNEL/$(ARCHDIR)/drivers/timer/$(TIMER)_timer.o
 
-KERNEL_C_OBJS=$(KERNEL_ARCH_OBJS) $(DRIVER_OBJS) kernel/kernel/kernel.o kernel/kernel/neutrino.o kernel/kernel/paging.o
+KERNEL_C_OBJS=\
+$(KERNEL_ARCH_OBJS) \
+$(DRIVER_OBJS) \
+kernel/kernel/kernel.o \
+kernel/kernel/neutrino.o \
+kernel/kernel/paging.o \
+kernel/kernel/scheduler.o
 KERNEL_C_OBJS:=$(strip $(KERNEL_C_OBJS))
 
-KERNEL_OBJS=kernel/$(ARCHDIR)/crti.o kernel/$(ARCHDIR)/crtbegin.o $(KERNEL_C_OBJS) kernel/$(ARCHDIR)/crtend.o kernel/$(ARCHDIR)/crtn.o
+KERNEL_OBJS=\
+kernel/$(ARCHDIR)/crti.o \
+kernel/$(ARCHDIR)/crtbegin.o \
+$(KERNEL_C_OBJS) \
+kernel/$(ARCHDIR)/crtend.o \
+kernel/$(ARCHDIR)/crtn.o \
 
-LINK_FILE=kernel/$(ARCHDIR)/link.ld
+LINKER_FILE=kernel/$(ARCHDIR)/link.ld
 
 LINK_LIST=\
 $(LDFLAGS) \
@@ -82,57 +139,96 @@ LIBC_OBJS=\
 $(FREEOBJS) \
 $(HOSTEDOBJS) \
 
-LIBK_OBJS=$(FREEOBJS:.o=.libk.o)
+LIBK_OBJS= $(FREEOBJS:.o=.libk.o)
 
 #BINARIES=libc.a libk.a # Not ready for libc yet.
 BINARIES=libk.a
 
-.PHONY: all headers install-kernel install-libs grub-cfg build run clean cycle line-count quick-run Nova.iso NovaOS.iso iso debug
+.PHONY: all headers install-kernel install-libs grub-cfg build run clean cycle line-count \
+quick-run Nova.iso NovaOS.iso iso debug quick-debug clean-iso kernel-binaries libc-binaries \
+libk-binaries Done
 
 all: nova.kernel $(BINARIES)
 
 # I'm pretty sure that this will change as I add more projects but whatever
 headers:
-	@$(info Building system root directory...)
+	$(info Building system root directory...)
 	@mkdir -p "$(SYSROOT)"
 	@mkdir -p $(SYSROOT)$(INCLUDEDIR)
-	@$(info Copying headers...)
+	$(info Copying headers...)
 	@echo '#define OS_NAME "$(OSNAME)"\n#define OS_VERSION "$(OSVERSION)"\n#define \
 	OS_FULL_NAME "$(OSFULLNAME)"\n// osname.h - The only purpose of this header \
 	is to centralise our OS name in here.' > libc/include/sys/osname.h
 	@cp -R */include/. $(SYSROOT)$(INCLUDEDIR)/.
 
-nova.kernel: $(KERNEL_OBJS) kernel/$(ARCHDIR)/link.ld $(BINARIES)
-	@$(info Linking kernel files into $@...)
-	@$(CC) -T $(LINK_FILE) -o $@ $(CFLAGS) $(LINK_LIST)
-	$(GRUB)-file --is-x86-multiboot nova.kernel
+Done:
+	@echo
 
-libc.a: $(LIBC_OBJS)
+kernel-binaries:
+	$(info Compiling kernel binaries...)
+	@for i in $(shell seq 1 $(words $(KERNEL_OBJS))); do \
+		target=$$(echo $(KERNEL_OBJS) | cut -d' ' -f$$i); \
+		$(call PROGRESS_BAR, $$i, $(words $(KERNEL_OBJS)), $$(basename $$target)); \
+		$(MAKE) $$target $(VMAKE_FLAGS); \
+	done
+	@$(call PROGRESS_BAR, -1, 1, Done)
+	@printf "\n"
+
+libc-binaries:
+	$(info Compiling libc binaries...)
+	@for i in $(shell seq 1 $(words $(LIBC_OBJS))); do \
+		target=$$(echo $(LIBC_OBJS) | cut -d' ' -f$$i); \
+		$(call PROGRESS_BAR, $$i, $(words $(LIBC_OBJS)), $$(basename $$target)); \
+		$(MAKE) $$target $(VMAKE_FLAGS); \
+	done
+	@$(call PROGRESS_BAR, -1, 1, Done)
+	@printf "\n"
+
+libk-binaries:
+	$(info Compiling libk binaries...)
+	@for i in $(shell seq 1 $(words $(LIBK_OBJS))); do \
+		target=$$(echo $(LIBK_OBJS) | cut -d' ' -f$$i); \
+		$(call PROGRESS_BAR, $$i, $(words $(LIBK_OBJS)), $$(basename $$target)); \
+		$(MAKE) $$target $(VMAKE_FLAGS); \
+	done
+	@$(call PROGRESS_BAR, -1, 1, Done)
+	@printf "\n"
+
+nova.kernel: kernel/$(ARCHDIR)/link.ld $(BINARIES)
+	$(MAKE) -j kernel-binaries
+	$(info Linking kernel files into $@...)
+	@$(CC) -T $(LINKER_FILE) -o $@ $(CFLAGS) $(LINK_LIST)
+	$(info Linking GRUB Bootloader to $@...)
+	@$(GRUB)-file --is-x86-multiboot nova.kernel
+
+libc.a:
+	$(MAKE) -j libc-binaries
 	@$(info Compressing and Archiving libc.a...)
 	@$(AR) rcs $@ $(LIBC_OBJS)
 
-libk.a: $(LIBK_OBJS)
+libk.a:
+	$(MAKE) -j libk-binaries
 	$(info Compressing and Archiving libk.a...)
 	@$(AR) rcs $@ $(LIBK_OBJS)
 
 kernel/$(ARCHDIR)/crtbegin.o kernel/$(ARCHDIR)/crtend.o:
-	$(info Fetching $@...)
+	$(info Fetching $(@F)...)
 	@OBJ=`$(CC) $(CFLAGS) $(LDFLAGS) -print-file-name=$(@F)` && cp "$$OBJ" $@
 
 %.o: %.c
-	$(info gcc -std=gnu11 $<)
+	$(info Compiling $(<F)...)
 	@$(CC) -MD -c $< -o $@ -std=gnu11 $(CFLAGS) $(CPPFLAGS)
 
 %.o: %.s
-	$(info as $<)
+	$(info Assembling $(<F)..)
 	@$(CC) -MD -c $< -o $@ $(CFLAGS) $(CPPFLAGS)
 
 %.libk.o: %.c
-	$(info gcc -std=gnu11 $<)
+	$(info Compiling $(<F)...)
 	@$(CC) -MD -c $< -o $@ -std=gnu11 $(LIBK_CFLAGS) $(LIBK_CPPFLAGS)
 
 %.libk.o: %.s
-	$(info as $<)
+	$(info Assembling $(<F)..)
 	@$(CC) -MD -c $< -o $@ $(LIBK_CFLAGS) $(LIBK_CPPFLAGS)
 
 install-kernel: nova.kernel
@@ -142,8 +238,8 @@ install-kernel: nova.kernel
 
 install-libs: $(BINARIES)
 	$(info Installing libraries...)
-	@mkdir $(SYSROOT)$(LIBDIR)
-	@mv $(BINARIES) $(SYSROOT)$(LIBDIR)
+	@mkdir -p $(SYSROOT)$(LIBDIR)
+	@cp $(BINARIES) $(SYSROOT)$(LIBDIR)
 
 build: headers install-libs install-kernel
 
@@ -159,45 +255,67 @@ grub-cfg:
 		cp kernel/kernel/bootsplash.png isodir/boot/grub/bootsplash.png; \
 	else \
 		echo "Bootsplash not enabled."; \
-		echo 'set timeout=0\nset menu_hidden=true\nmenuentry "$(OSNAME)" {\nmultiboot /boot/nova.kernel\nboot\n}' > isodir/boot/grub/grub.cfg; \
+		echo 'set timeout=0\nset menu_hidden=true\nmenuentry "$(OSNAME)" {\nmultiboot /boot/nova.kernel\nboot\n}' \
+		> isodir/boot/grub/grub.cfg; \
 	fi
 
-$(ISONAME) NovaOS.iso Nova.iso iso: 
-	@echo "$(CFLAGS)"
-	@make build
-	@make grub-cfg
-
-	@$(GRUB)-mkrescue -o $(ISONAME) isodir
-	$(info mkrescue -o $(ISONAME))
+$(ISONAME) NovaOS.iso Nova.iso iso: build grub-cfg
+	$(info mkrescue-ing $(ISONAME)...)
+	@$(GRUB)-mkrescue -o $(ISONAME) isodir 2>/dev/null
+	@$(MAKE) clean
 
 run: $(ISONAME)
-	$(info Make sure to quit qemu using the close button and not CTRL+C to continue any processes.)
-	qemu-system-$(ARCH) -k en-us -cdrom $(ISONAME)
+	$(info Emulating on $(ARCH) QEMU with en-us keyboard on cdrom...)
+	$(info Make sure to quit QEMU using the close button and not CTRL+C to continue any processes.)
+	@qemu-system-$(ARCH) -k en-us -cdrom $(ISONAME) 2>/dev/null
 
 quick-run:
-	qemu-system-$(ARCH) -k en-us -cdrom $(ISONAME)
+	$(info Emulating on $(ARCH) QEMU with en-us keyboard on cdrom...)
+	@qemu-system-$(ARCH) -k en-us -cdrom $(ISONAME) 2>/dev/null
 
 debug:
-	@make $(ISONAME)
-	(qemu-system-$(ARCH) -k en-us -s -S -cdrom $(ISONAME) &)
-	(sleep 1 && gdb sysroot/boot/nova.kernel)
-	@make clean
+	@$(MAKE) $(ISONAME)
+	$(info Emulating on $(ARCH) QEMU with en-us keyboard on cdrom...)
+	@(qemu-system-$(ARCH) -k en-us -s -S -cdrom $(ISONAME) 2>/dev/null &)
+	$(info Starting gdb...)
+	@(sleep 1 && gdb sysroot/boot/nova.kernel)
+	@$(MAKE) clean
+
+quick-debug:
+	$(info Emulating on $(ARCH) QEMU with en-us keyboard on cdrom...)
+	@(qemu-system-$(ARCH) -k en-us -s -S -cdrom $(ISONAME) 2>/dev/null &)
+	$(info Starting gdb...)
+	@(sleep 1 && gdb sysroot/boot/nova.kernel)
 
 clean:
 	$(info Deleting Objects and Dependancies...)
 	@rm -rf $(KERNEL_OBJS) $(LIBC_OBJS) $(LIBK_OBJS) *.o */*.o */*/*.o */*/*/*.o */*/*/*/*.o
 	@rm -rf $(KERNEL_OBJS:.o=.d) $(LIBC_OBJS:.o=.d) $(LIBK_OBJS:.o=.d) *.d */*.d */*/*.d */*/*/*.d */*/*/*/*.d
 	$(info Deleting file structures...)
-	@rm -rf sysroot isodir $(ISONAME)
+	@rm -rf isodir
 	$(info Deleting generated headers...)
 	@rm -rf libc/include/sys/osname.h
+	$(info Run rm -f $(ISONAME) or make clean-iso to remove the .iso file.)
+	$(info And run make clean-libs to delete the static libraries. NOTE: They won't be recompiled if you don't delete them.)
 
-cycle: run clean
+clean-libs:
+	$(info Deleting static libraries...)
+	@rm -rf *.a */*.a */*/*.a */*/*/*.a */*/*/*/*.a
+
+clean-iso:
+	$(info Deleting iso... (did you really need a target for this?))
+	@rm -rf $(ISONAME) sysroot
+
+cycle: run clean-iso
 
 line-count:
 	$(info Finding line count across .c, .h, .config, Makefile, .ld, .s, .config, and .cfg...)
 	@find . -type f \( -name "*.ld" -o -name "Makefile" -o -name "*.s" -o -name "*.c" -o -name "*.h" -o -name \
 	"make.config" -name "*.cfg" \) -print0 | xargs -0 wc -l | tail -n 1
+
+check-duplicates:
+	$(info Finding duplicate filenames...)
+	@find . -type f =printf '%f\t%p\n' | sort | uniq -d -w 100
 
 -include $(KERNEL_OBJS:.o=.d)
 -include $(LIBC_OBJS:.o=.d)
