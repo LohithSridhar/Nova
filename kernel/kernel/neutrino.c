@@ -144,4 +144,4 @@ void enter_neutrino() {
 	return;
 }
 
-// neutrino.c - The architecture-agnostic part of Neutrino. Contains the Debugging shell and the heap and memory printfs.
+// neutrino.c - The architecture-agnostic part of Neutrino. Contains the debugging shell and the heap and memory printfs.

@@ -243,4 +243,4 @@ void kernel_main(void) {
 }
 
 // kernel.c - Our main man! This file is what will eventually contain the main loop that works with the user to form the OS.
-// As of now, it simply consists of a mallocation test and a simple number guessing game to check if the OS is operational.
+// As of now, it simply consists of a mutithreading &S mallocation test and a simple number guessing game to check if the OS is operational.

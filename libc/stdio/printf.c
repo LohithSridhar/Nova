@@ -12,6 +12,9 @@
 #endif
 typedef bool (*putchar_func_t)(char ch, void* ctx);
 
+extern void enable_atomic(void); // FIXME:
+extern void disable_atomic(void); // FIXME:
+
 #if defined(__is_libk)
 static const tty_color_t color_lookup[] = {
     0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15
@@ -110,7 +113,7 @@ static bool putc_context(char ch, print_context_t* pc) {
 }
 
 static int vkprintf(print_context_t* pc, const char* format, va_list args) {
-	disable_interrupts();
+	enable_atomic();
 	pc->written = 0;
 	while (*format != '\0') {
 		if (pc->ansi_enabled && format[0] == '\e' && format[1] == '[') {
@@ -288,7 +291,7 @@ static int vkprintf(print_context_t* pc, const char* format, va_list args) {
 		}
 	}
 
-	enable_interrupts();
+	disable_atomic();
 	return pc->written;
 }
 

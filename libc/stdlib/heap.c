@@ -7,7 +7,7 @@
 #if defined (__is_libk)
 #include <kernel/neutrino.h>
 #include <kernel/params.h>
-#include "../../../kernel/arch/i386/interrupts.h" // FIXME: Please add thread-safety functions instead of having to use asm instructions
+#include "../../../kernel/arch/i386/interrupts.h" // FIXME: Please add thread-safety/atomicity functions instead of having to use asm instructions
 #endif
 
 // NOTE: The heap's max size is 1 MB

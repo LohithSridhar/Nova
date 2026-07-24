@@ -28,3 +28,5 @@ void enable_paging(void) {
 	
 	return;
 }
+
+// paging_arch.c - This little guy handles basic paging. It will be replaced once initrd and diskutil are worked on.

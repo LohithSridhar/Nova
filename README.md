@@ -1,6 +1,6 @@
-# Nova Muon (v0.1.9.2)
+# Nova Muon (v0.1.9.3)
 
-_A hobby operating system for x86, featuring plug-and-play libc, kernel, and drivers. Made for educational use by me, Lohith._
+_A hobby operating system for x86, featuring plug-and-play drivers, a preemptive round-robin scheduler, and a comprehensive kernel to test it. Made for educational use by me, Lohith._
 
 ---
 
@@ -20,10 +20,9 @@ _A hobby operating system for x86, featuring plug-and-play libc, kernel, and dri
 - Breakpoint interrupts
 - Kernel text scrolling & IKD (Internal Kernel Debugger)
 - Bootsplashes with GNU GRUB 2.12
-- ANSI Escape Key support
-- Scrolling and screen loading/saving support
-- Switchable drivers with an agnostic kernel
-- Stack Smash Protection
+- Agnostic Kernel & Switchable Drivers
+- TTY Driver with ANSI & Scrolling support
+- Preemptive & Cooperative Scheduling
 
 ---
 
@@ -75,8 +74,9 @@ Remember to clean after running the program if making changes, as `make iso` ass
 - [x] Improved printf and scanf architecture (for futureproofing with FILE type)
 - [x] New Name! (Muon)
 - [x] Basic Non-Switching Paging
-- [ ] Multithreading
-- [ ] Best-Fit Memory Management
+- [x] Multithreading
+- [x] Best-Fit Memory Management
+- [ ] Mutexes & Spinlocks
 - [ ] Improved IKD with Stack Traceback
 - [ ] New Name (again) (Quark)
 - [ ] Disk Driver

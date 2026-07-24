@@ -11,6 +11,7 @@
 #define THREAD_STACK_SIZE 4096
 
 static bool scheduler_initialized = false;
+bool atomic = false; // FIXME: STOPGAP STOPGAP STOPGAP
 static thread_t *current_thread = NULL;
 static thread_t *thread_list_head = NULL;
 static thread_t *thread_list_tail = NULL;
@@ -27,7 +28,7 @@ void scheduler_tick(void) {
 	// Interrupts are already disabled by both the timer and the yielding thread (hopefully).
 	// enabling of interrupts will also be handled by them.
 
-	if (!thread_list_head || !current_thread) {
+	if (!thread_list_head || !current_thread || atomic) {
 		return; // Scheduler is badly initialised; we need to hope that whatever's running fixes that
 	}
 
@@ -106,6 +107,14 @@ void thread_entry_point(void (*function)(void)) {
 	thread_exit();
 }
 
+void enable_atomic(void) {
+	atomic = true;
+}
+
+void disable_atomic(void) {
+	atomic = false;
+}
+
 // We should NEVER see this guy. If we do, something's wrong (everything is inactive and reaper has run already).
 __attribute__((__noreturn__))
 static void idle_func(void) {
@@ -135,7 +144,6 @@ static void reaper_func(void) {
 			if (reaped_thread->state == THREAD_DEAD) {
 				if (reaped_thread == reaper_thread) abort("Reaper repeatedly reaped reaper (Threads are corrupted)");
 				if (reaped_thread == current_thread) abort("Wait, isn't the current thread the reaper?");
-				printf("reaping %X\n", reaped_thread->id);
 				free(reaped_thread->stackbase);
 				if (reaped_thread == thread_list_head) {
 					thread_list_head = reaped_thread->next;
@@ -192,7 +200,10 @@ thread_t *create_thread(void (*function)(void)) {
 	thread->state = THREAD_READY;
 	thread->id = thread_id_counter++;
 
-	if (function == enter_neutrino) add_thread_skipqueue(thread);
+	if (function == enter_neutrino) {
+		add_thread_skipqueue(thread);
+		disable_atomic();
+	}
 	else if (function != idle_func) add_thread(thread);
 	if (scheduler_initialized) enable_interrupts();
 	return thread;
@@ -272,3 +283,7 @@ void scheduler_release() {
 	}
 	enable_interrupts();
 }
+
+// scheduler.c - This is the beating heart of the OS. It handles the creation, destruction, managing, prioritisation,
+// swapping, and segregation of threads, which allows for the OS to perform functions it couldn't do otherwise (such as
+// a GUI or simultaneous drivers).

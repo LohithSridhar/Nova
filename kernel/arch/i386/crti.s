@@ -12,4 +12,5 @@ _fini:
 	push %ebp
 	movl %esp, %ebp
 	/* gcc will nicely put the contents of crtbegin.o's .fini section here. */
+
 # crti.s - beginning sections of kernel .init and .fini (basically only for C++ code)

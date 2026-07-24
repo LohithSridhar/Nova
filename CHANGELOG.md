@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 ###### yes i am using a decimal SemVer it just feels cleaner okay
 
+## Nova Muon [v0.1.9.4] - DATE TBD
+### Added
+### Improved
+### Fixed
+
+---
+
 ## Nova Muon [v0.1.9.3x] - 24-Jul-2026
 ### Added
 - Cleaner Makefile interface (Progress Bars!)

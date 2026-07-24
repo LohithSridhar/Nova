@@ -320,3 +320,6 @@ check-duplicates:
 -include $(KERNEL_OBJS:.o=.d)
 -include $(LIBC_OBJS:.o=.d)
 -include $(LIBK_OBJS:.o=.d)
+
+# Makefile - the program that brings the whole OS together; it's what compiles and links all the code found.
+# P.S. i'm never switching to cmake

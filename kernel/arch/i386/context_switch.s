@@ -26,3 +26,5 @@ context_switch:
 
 	ret # Returns to saved EIP from new context
 
+# context_switch.s - This small menace gives me pain to read, and is responsible for manually pushing
+# and popping the stack pointer and important variables. It gave me great pain when writing the scheduler.

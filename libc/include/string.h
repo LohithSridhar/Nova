@@ -146,4 +146,4 @@ char *strdup(const char*);
 char *strndup(const char*, size_t);
 
 // string.h - This is one of the libc libraries, designed for easy handling of strings and major chunks of memory. It's one
-// of the major c libraries, and also one of the ropes of the "noose" C gives you to hang yourself. Segfault here we come!
+// of the major C libraries, and also one of the ropes of the "noose" C gives you to hang yourself. Segfault here we come!

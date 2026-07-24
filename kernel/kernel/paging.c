@@ -41,3 +41,6 @@ void paging_initialize(void) {
 	setup_page_tables(10);
 	enable_paging();
 }
+
+// paging.c - This is a temporary version of the paging system until initrd and diskutil are properly formed.
+// It makes a primitive version of the paging tables and sets up basic access work.

@@ -33,3 +33,6 @@ void timer_initialize(int frequency) {
 uint64_t get_ticks(void) {
 	return tick_count;
 }
+
+// pit_timer.c - This driver handles setting up the PIT and timer interrupts. Right now, the only thing that the timer interrupt
+// does is to increase a counter and to call the scheduler every now-and-then.
