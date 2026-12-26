@@ -21,8 +21,9 @@ _A hobby operating system for x86, featuring plug-and-play drivers, a preemptive
 - Kernel text scrolling & IKD (Internal Kernel Debugger)
 - Bootsplashes with GNU GRUB 2.12
 - Agnostic Kernel & Switchable Drivers
-- TTY Driver with ANSI & Scrolling support
+- TTY & Keyboard Driver with ANSI & Scrolling support
 - Preemptive & Cooperative Scheduling
+- Scheduling primitives
 
 ---
 
@@ -69,18 +70,18 @@ Remember to clean after running the program if making changes, as `make iso` ass
 
 ## Roadmap
 
-- [x] Improved printf and scanf architecture (for futureproofing with FILE type)
-- [x] New Name! (Muon)
 - [x] Basic Non-Switching Paging
 - [x] Multithreading
 - [x] Best-Fit Memory Management
 - [x] Mutexes
+- [ ] New Name (again) (Quark)
+- [ ] Higher Half Kernel
+- [ ] Dynamic Paging
+- [ ] Disk Driver & initrd
+- [ ] SMP & Multicoring
 - [ ] Thread Prioritization
 - [ ] Improved IKD with Stack Traceback
-- [ ] New Name (again) (Quark)
-- [ ] Disk Driver & initrd
-- [ ] Dynamic Paging
-- [ ] SMP & Multicoring
+- [ ] Grand Refactor!
 
 ---
 
