@@ -10,6 +10,18 @@ typedef unsigned long long uint64_t;
 typedef unsigned int uintptr_t;
 typedef int intptr_t;
 
+# define INT8_MIN -128
+# define INT16_MIN -32767-1
+# define INT32_MIN -2147483647-1
+# define INT64_MIN -__INT64_C(9223372036854775807)-1
+# define INT8_MAX 127
+# define INT16_MAX 32767
+# define INT32_MAX 2147483647
+# define INT64_MAX __INT64_C(9223372036854775807)
+# define UINT8_MAX 255
+# define UINT16_MAX 65535
+# define UINT32_MAX 4294967295u
+# define UINT64_MAX __UINT64_C(18446744073709551615)
 #define SIZE_MAX 4294967295u
 
 // stdint.h - This header file is literally just dedicated to giving us nice computer-sensible names for the C types.

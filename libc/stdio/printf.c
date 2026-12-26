@@ -7,18 +7,15 @@
 #include <string.h>
 #include <stdint.h>
 #if defined(__is_libk)
-#include <drivers/tty.h>
-#include "../../../kernel/arch/i386/interrupts.h" // FIXME: Please add thread-safety functions instead of having to use asm instructions
+#include <drivers/console.h>
+// #include <arch/interrupts.h> // FIXME: Please add thread-safety functions instead of having to use asm instructions
 #endif
-typedef bool (*putchar_func_t)(char ch, void* ctx);
-
-extern void enable_atomic(void); // FIXME:
-extern void disable_atomic(void); // FIXME:
+typedef bool (*putchar_func_t)(char ch, void* ctx); // putchar function prototype
 
 #if defined(__is_libk)
-static const tty_color_t color_lookup[] = {
-    0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 13, 11, 15
-};
+static const console_color_t color_lookup[] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+}; // This can probably be optimized away but I'll do it in the next flowcharting (famous last words)
 bool ANSI_parse(const char* ANSI_escape_sequence) {
     size_t escseq_length = strlen(ANSI_escape_sequence);
     if (escseq_length == 0 || ANSI_escape_sequence[escseq_length - 1] != 'm') {
@@ -26,33 +23,32 @@ bool ANSI_parse(const char* ANSI_escape_sequence) {
     }
 
     int current_argument = 0;
-    const char *p = ANSI_escape_sequence;
 
-    while (*p && *(p-1) != 'm') {
-        if (isdigit(*p)) {
-            current_argument = current_argument * 10 + (*p - '0');
-        } else if (*p == ';' || *p == 'm') {
+    for (size_t i = 0; i < escseq_length; i++) {
+		char c = ANSI_escape_sequence[i];
+        if (isdigit(c)) {
+            current_argument = current_argument * 10 + (c - '0');
+        } else if (c == ';' || c == 'm') {
             if (current_argument < 108 && current_argument >= 0) {
-                uint8_t fg = tty_getcolor() & 0xF;
-                uint8_t bg = tty_getcolor() >> 4;
+                uint8_t fg = console_getcolor() & 0xF;
+                uint8_t bg = console_getcolor() >> 4;
 
                 if (current_argument == 0) {
-                    tty_setcolor(entry_color(TTY_COLOR_WHITE, TTY_COLOR_BLACK));
+                    console_setcolor(CONSOLE_COLOR_WHITE, CONSOLE_COLOR_BLACK);
                 } else if (current_argument == 1) {
-                    tty_setcolor(tty_getcolor() + 8);
+                    console_setcolor(fg | 8, bg);
                 } else if (current_argument < 38 && current_argument >= 30) {
-                    tty_setcolor(entry_color(color_lookup[current_argument-30], bg));
+                    console_setcolor(color_lookup[current_argument-30], bg);
                 } else if (current_argument < 48 && current_argument >= 40) {
-                    tty_setcolor(entry_color(fg, color_lookup[current_argument-40]));
+                    console_setcolor(fg, color_lookup[current_argument-40]);
                 } else if (current_argument < 98 && current_argument >= 90) {
-                    tty_setcolor(entry_color(color_lookup[current_argument-82], bg));
+                    console_setcolor(color_lookup[current_argument-82], bg);
                 } else if (current_argument < 108 && current_argument >= 100) {
-                    tty_setcolor(entry_color(fg, color_lookup[current_argument-92]));
+                    console_setcolor(fg, color_lookup[current_argument-92]);
                 } // Others are unsupported
             }
             current_argument = 0;
         }
-        p++;
     }
     return true;
 }
@@ -113,7 +109,6 @@ static bool putc_context(char ch, print_context_t* pc) {
 }
 
 static int vkprintf(print_context_t* pc, const char* format, va_list args) {
-	enable_atomic();
 	pc->written = 0;
 	while (*format != '\0') {
 		if (pc->ansi_enabled && format[0] == '\e' && format[1] == '[') {
@@ -171,8 +166,10 @@ static int vkprintf(print_context_t* pc, const char* format, va_list args) {
 					size_t u = va_arg(args, size_t);
 					char str[21];
 					int i = 0;
-					if (u == 0)
+					if (u == 0) {
 						str[i++] = '0';
+						str[i] = '\0';
+					}
 					else {
 						size_t n = u;
 						int num_len = 0;
@@ -205,6 +202,7 @@ static int vkprintf(print_context_t* pc, const char* format, va_list args) {
 			case 's': {
 				format++;
 				const char* str = va_arg(args, const char*);
+				if (!str) break;
 				size_t len = strlen(str);
 				for (size_t i = 0; i < len; i++) {
 					if (!putc_context(str[i], pc)) return -1;
@@ -221,11 +219,8 @@ static int vkprintf(print_context_t* pc, const char* format, va_list args) {
 					str[i++] = '0';
 					str[i] = '\0';
 				} else {
-					int n = num;
-					if (n < 0) {
-						str[i++] = '-';
-						n = -n;
-					}
+					int n = (num < 0) ? (0u - (unsigned int)num) : (unsigned int)num;;
+					if (n < 0) str[i++] = '-';
 					int temp = n, num_len = 0;
 					while (temp) {
 						temp /= 10;
@@ -291,29 +286,28 @@ static int vkprintf(print_context_t* pc, const char* format, va_list args) {
 		}
 	}
 
-	disable_atomic();
 	return pc->written;
 }
 
 #if defined(__is_libk)
-static bool tty_printf_putchar(char ch, void* ctx) {
+static bool console_printf_putchar(char ch, void* ctx) {
 	(void)ctx;
-	tty_putchar(ch);
+	console_putchar(ch);
 	return true;
 }
 
-static bool tty_printf_putchar_fini(void) {
-	tty_update_cursor_location();
+static bool console_printf_putchar_fini(void) {
+	console_update_cursor_location();
 	return true;
 }
 #else
-static bool tty_printf_putchar(char ch, void* ctx) {
+static bool console_printf_putchar(char ch, void* ctx) {
 	(void)ctx;
 	// TODO: user space putchar
 	return true;
 }
 
-static bool tty_printf_putchar_fini(void) {
+static bool console_printf_putchar_fini(void) {
 	// TODO: user space putchar_fini
 	return true;
 }
@@ -334,10 +328,54 @@ static bool strbuf_putchar(char ch, void* ctx) {
 	return false; // no space left
 }
 
+static bool snprintf_putchar(char ch, void* ctx) {
+	struct strbuf* sb = (struct strbuf*)ctx;
+	// If we still have room in the buffer (leaving space for '\0'), write the char
+	if (sb->size > 0 && sb->position < sb->size - 1) {
+		sb->buffer[sb->position] = ch;
+	}
+	// Always increment position to track total required length
+	sb->position++;
+	return true;
+}
+
+int vsnprintf(char* buffer, size_t size, const char* format, va_list args) {
+	struct strbuf sb = { .buffer = buffer, .position = 0, .size = size };
+	print_context_t pc = { 
+		.putch = snprintf_putchar, 
+		.ctx = &sb, 
+		.ansi_enabled = false, 
+		.written = 0 
+	};
+
+	int ret = vkprintf(&pc, format, args);
+	if (ret < 0) {
+		return -1;
+	}
+
+	// Null-terminate safely if the buffer size is greater than 0
+	if (size > 0) {
+		size_t null_idx = (sb.position < size) ? sb.position : (size - 1);
+		buffer[null_idx] = '\0';
+	}
+
+	// snprintf returns the total number of characters that WOULD have been written 
+	// (excluding the null-terminator) to match standard C behavior.
+	return (int)sb.position;
+}
+
+int snprintf(char* buffer, size_t size, const char* format, ...) {
+	va_list args;
+	va_start(args, format);
+	int ret = vsnprintf(buffer, size, format, args);
+	va_end(args);
+	return ret;
+}
+
 int vprintf(const char* format, va_list args) {
-	print_context_t pc = { .putch = tty_printf_putchar, .ctx = NULL, .ansi_enabled = true, .written = 0 };
+	print_context_t pc = { .putch = console_printf_putchar, .ctx = NULL, .ansi_enabled = true, .written = 0 };
 	int return_value = vkprintf(&pc, format, args);
-	tty_printf_putchar_fini();
+	console_printf_putchar_fini();
 	return return_value;
 }
 

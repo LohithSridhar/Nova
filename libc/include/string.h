@@ -10,7 +10,7 @@
 int memcmp(const void*, const void*, size_t);
 
 /* memcpy
- * PURPOSE - move a chunk of data size big from srcptr to dstptr (faster)
+ * PURPOSE - move a chunk of data size big from srcptr to dstptr (faster but more unstable)
  * INPUT - void *dstptr (destination pointer), void *srcptr (source pointer), size_t size (size of moved chunk)
  * OUTPUT - void *dstptr (start of destination memory chunk)
  * EXCEPTION - if the dst chunk and src chunk overlap, memcpy is unpredictable and can cause major crashes.
@@ -26,7 +26,7 @@ void *memcpy(void *__restrict, const void *__restrict, size_t);
 void *memccpy(void *__restrict, const void *__restrict, int, size_t);
 
 /* memmove
- * PURPOSE - move a chunk of data size big from srcptr to dstptr (safer)
+ * PURPOSE - move a chunk of data size big from srcptr to dstptr (safer but slower)
  * INPUT - void *dstptr (destination pointer), void *srcptr (source pointer), size_t size (size of moved chunk)
  * OUTPUT - void *dstptr (start of destination memory chunk) */
 void *memmove(void*, const void*, size_t);

@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 ###### yes i am using a decimal SemVer it just feels cleaner okay
 
+## Nova Muon [v0.1.9.4] - 25-Dec-2026
+###### Bit of a long break, eh?
+### Added
+- Mutexes
+- Separate debug builds with overhead-inducing features
+- Saving Interrupts
+- thread_sleep()
+- A magic number to ensure thread stability
+- A tty mutex & related helpers
+- A keyboard thread & related helpers
+### Improved
+- OS Header architecture and agnosticity
+- tty architecture & thread safety
+- keyboard driver architecture & interrupt speed
+- Renamed the tty driver to the console driver because the naming makes more sense that way
+### Fixed
+- Disabled/Enabled interrupts leaking every other function
+- A genuinely INFURIATING bug with idle_thread's context corrupting when switching from neutrino
+- The accidental merging of vga text display & stdout formatting
+- The accidental merging of the keyboard & stdin formatting
+- The accidental merging of the vga and keyboard drivers (now it's the basis for a line discipline)
+
+---
+
 ## Nova Muon [v0.1.9.3] - 24-Jul-2026
 ### Added
 - Cleaner Makefile interface (Progress Bars!)

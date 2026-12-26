@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <kernel/kernel_init.h>
 #include <kernel/scheduler.h>
+#include <kernel/sync.h>
 #include <sys/osname.h>
 
 extern void thread_yield(void);
@@ -15,7 +16,7 @@ int malloc_test(void) {
 	printf("Currently, the heap is in the initial state.\n");
 
 	char temp[64] = ".";
-	scanf("%s", temp);
+	scanf("%s", temp); // Every single one of these scanfs is unsafe ᕕ( ᐛ )ᕗ
 
 	// Allocate 32 bytes
 	char *p = (char *)malloc(32);
@@ -108,20 +109,58 @@ void thread_test_hog(void) {
 	while (1) x++;
 }
 
-int thread_test(void) {
-	printf("Spawning 3 threads...\n");
+static mutex_t test_mutex;
+static volatile int shared_counter = 0;
+#define THREAD_ITERATIONS 125
 
+void mutex_test_worker(void) {
+	for (int i = 0; i < THREAD_ITERATIONS; i++) {
+		mutex_lock(&test_mutex);
+		int temp = shared_counter;
+		thread_yield(); // We yield here to screw over the other threads because we own the mutex :D
+		shared_counter = temp + 1;
+		mutex_unlock(&test_mutex);
+		thread_yield(); // And we yield here to give the others a chance
+	}
+}
+
+void sleep_test_A(void) {
+	for (int i = 0; i < 9; i++) {
+		printf("A ");
+		thread_sleep(200);
+	}
+	thread_exit();
+}
+
+void sleep_test_B(void) {
+	for (int i = 0; i < 5; i++) {
+		printf("B ");
+		thread_sleep(400);
+	}
+	thread_exit();
+}
+
+void sleep_test_C(void) {
+	for (int i = 0; i < 3; i++) {
+		printf("C \n");
+		thread_sleep(800);
+	}
+	thread_exit();
+}
+
+int thread_test(void) {
+	printf("Spawning 3 threads for basic test...\n");
 	thread1_counter = 0;
 	thread2_counter = 0;
 	thread3_counter = 0;
 
-	thread_t *t1 = create_thread(thread_test_1);
-	thread_t *t2 = create_thread(thread_test_2);
-	thread_t *t3 = create_thread(thread_test_3);
+	thread_t *t1 = create_thread(thread_test_1, "basic_test_1", 18);
+	thread_t *t2 = create_thread(thread_test_2, "basic_test_2", 18);
+	thread_t *t3 = create_thread(thread_test_3, "basic_test_3", 18);
 
-	thread_t *h1 = create_thread(thread_test_hog);
-	thread_t *h2 = create_thread(thread_test_hog);
-	thread_t *h3 = create_thread(thread_test_hog);
+	thread_t *h1 = create_thread(thread_test_hog, "thread_hog_1", 18);
+	thread_t *h2 = create_thread(thread_test_hog, "thread_hog_2", 18);
+	thread_t *h3 = create_thread(thread_test_hog, "thread_hog_3", 18);
 
 	if (!t1 || !t2 || !t3 || !h1 || !h2 || !h3) {
 		printf("Failed to create threads!\n");
@@ -147,24 +186,67 @@ int thread_test(void) {
 	destroy_thread(h3);
 
 	// Verify both threads got scheduled and reached completion
-	if (thread1_counter >= 50 && thread2_counter >= 50 && thread3_counter >= 50) {
-		return 0; // Success
-	} else {
-		return 1; // Failure (Deadlock, missed context switch, or starvation)
+	if (thread1_counter < 50 || thread2_counter < 50 || thread3_counter < 50) {
+		printf("Basic test failed.");
+		return 1;
 	}
+
+	printf("Basic test successful!\nTesting mutexes...\nInitializing mutex and creating threads...\n");
+
+	mutex_init(&test_mutex);
+	shared_counter = 0;
+
+	const int num_workers = 8;
+	thread_t *workers[num_workers];
+	char worker_name[THREAD_NAME_LEN];
+
+	for (int i = 0; i < num_workers; i++) {
+		snprintf(worker_name, sizeof(worker_name), "mutex_worker_%d", i);
+		workers[i] = create_thread(mutex_test_worker, worker_name, 18);
+		if (!workers[i]) {
+			printf("Failed to create threads!\n");
+			return 1;
+		}
+	}
+	
+	printf("Waiting for mutex workers to complete...\n");
+
+	for (int i = 0; i < num_workers; i++) {
+		thread_join(workers[i]);
+	}
+
+	printf("Expected counter value: %d\n", num_workers * THREAD_ITERATIONS);
+	printf("Actual shared counter value: %d\n", shared_counter);
+
+	
+	if (shared_counter == num_workers * THREAD_ITERATIONS) {
+		printf("Mutex test passed!\e[0m\n");
+	} else {
+		printf("Mutex test failed!\e[0m\n");
+		return 1;
+	}
+
+	t1 = create_thread(sleep_test_A, "sleep_test_A", 18);
+	t2 = create_thread(sleep_test_B, "sleep_test_B", 18);
+	t3 = create_thread(sleep_test_C, "sleep_test_C", 18);
+
+	thread_join(t1);
+	thread_join(t2);
+	thread_join(t3);
+
+	return 0;
 }
 
 void kernel_main(void) {
 	// Standard initalisation and basic bootsplash here.
 	kernel_init();
-	printf("\n\e[90;40mWelcome to %s\n", OS_FULL_NAME);
+	printf("\e[90;40mWelcome to %s\n", OS_FULL_NAME);
 	printf("To enter debug mode, press [CTRL]+[OPT/ALT]+[ESC]\e[0m\n\n");
 
 	/* Primary kernel code here. */
 
 	bool thread_working = thread_test();
 	printf(thread_working ? "\e[91;40mThread test failed.\e[0m\n" : "\e[92;40mThread test successful!\e[0m\n");
-	printf("after thread\n");
 
 	bool malloc_working = malloc_test();
 	printf(malloc_working ? "\e[91;40mHeap test failed.\e[0m\n" : "\e[92;40mHeap test successful!\e[0m\n");
@@ -243,4 +325,4 @@ void kernel_main(void) {
 }
 
 // kernel.c - Our main man! This file is what will eventually contain the main loop that works with the user to form the OS.
-// As of now, it simply consists of a mutithreading &S mallocation test and a simple number guessing game to check if the OS is operational.
+// As of now, it simply consists of a mutithreading & mallocation test and a simple number guessing game to check if the OS is operational.

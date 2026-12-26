@@ -7,14 +7,14 @@
 #if defined (__is_libk)
 #include <kernel/neutrino.h>
 #include <kernel/params.h>
-#include "../../../kernel/arch/i386/interrupts.h" // FIXME: Please add thread-safety/atomicity functions instead of having to use asm instructions
+#include <arch/interrupts.h> // FIXME: Please add thread-safety/atomicity functions instead of having to use asm instructions
 #endif
 
 // NOTE: The heap's max size is 1 MB
 extern char __heap_start;
 extern char __heap_end;
 
-static void *heap_end = &__heap_end;
+static void *heap_end = &__heap_end; // INFO: we'll need to change this when we go higher half.
 static void *heap_start = &__heap_start;
 static size_t heap_min_size;
 static size_t heap_size;
@@ -100,14 +100,15 @@ static void *sbrk(size_t increment) {
 }
 
 void *malloc(size_t size) {
+	uint32_t flags = read_flags();
 	disable_interrupts();
 	if (!heap_is_init) {
-		enable_interrupts();
+		write_flags(flags);
 		return NULL; // init the heap first lmao
 	}
 
 	if (size == 0 || size > SIZE_MAX - (ALIGNMENT - 1)) {
-		enable_interrupts();
+		write_flags(flags);
 		return NULL;
 	}
 
@@ -134,7 +135,7 @@ void *malloc(size_t size) {
 			}
 
 			current_block->is_free = false;
-			enable_interrupts();
+			write_flags(flags);
 			return (void *) (current_block + 1);
 		} else {
 			current_block = current_block->next;
@@ -143,7 +144,7 @@ void *malloc(size_t size) {
 
 	// Current heap isn't suitable. Let's E X P A N D the heap
 	if (last_block == NULL) {
-		enable_interrupts();
+		write_flags(flags);
 		return NULL; // woooow nice corrupted heap wonder how that happened
 	}
 	void *new_mem = sbrk(last_block->is_free ? (size - last_block->size) : size);
@@ -153,36 +154,36 @@ void *malloc(size_t size) {
 			header_t *sbrk_block = (header_t *)new_mem;
 			// We don't need to set is_free, as sbrk did that.
 			sbrk_block->size = size;
-			enable_interrupts();
+			write_flags(flags);
 			return (void *) (sbrk_block + 1);
 		} else {
 			if (last_block->prev) {
-				last_block->prev->size = size;
+				last_block->prev->size = size + sizeof(header_t);
 				last_block->prev->next = NULL; // Merge the two blocks
 				last_block = last_block->prev;
-				heap_size -= sizeof(header_t);
-			}
+			} // else, YOU'RE PINING FOR A DADDY THAT DOESN'T EXIST.
 			last_block->is_free = false;
-			enable_interrupts();
+			write_flags(flags);
 			return (void *) (last_block + 1);
 		}
 	}
 
-	// No more heap memory :( (probably heapspam, call free())
-	enable_interrupts();
+	// No more heap memory :[ (probably heapspam, call free())
+	write_flags(flags);
 	return NULL;
 }
 
 int free(void *ptr) {
+	uint32_t flags = read_flags();
 	disable_interrupts();
 	if (!heap_is_init || ptr == NULL) {
-		enable_interrupts();
+		write_flags(flags);
 		return -1;
 	}
 	
 	header_t *freed_block = check_ptr_is_valid_header(ptr);
 	if (freed_block == NULL) {
-		enable_interrupts();
+		write_flags(flags);
 		return -1; // Stop lying to me
 	}
 
@@ -217,7 +218,7 @@ int free(void *ptr) {
 	if (heap_size > heap_min_size && last_block->is_free) {
 		// shrink the heap if possible
 		size_t heap_excess = heap_size - heap_min_size;
-		if (last_block->size < heap_excess && last_block->prev) {
+		if (last_block->size <= heap_excess + ALIGNMENT && last_block->prev) {
 				heap_size -= sizeof(header_t) + last_block->size;
 				last_block = last_block->prev;
 				last_block->next = NULL;
@@ -227,7 +228,7 @@ int free(void *ptr) {
 		}
 	}
 
-	enable_interrupts();
+	write_flags(flags);
 	return 0;
 }
 #endif
@@ -246,13 +247,31 @@ void *calloc(size_t nmemb, size_t size) {
 }
 
 void *realloc(void *ptr, size_t new_size) {
-	if (ptr == NULL) return new_size ? malloc(new_size) : NULL;
-	if (new_size == 0) {free(ptr); return NULL;} // We assume realloc(0) means "free the block"
+	uint32_t flags = read_flags();
+	disable_interrupts();
+	if (ptr == NULL) {
+		write_flags(flags);
+		return new_size ? malloc(new_size) : NULL;
+	}
+	if (new_size == 0) {
+		free(ptr); // We assume realloc(0) means "free the block"
+		write_flags(flags);
+		return NULL;
+	}
 	header_t *hdr = check_ptr_is_valid_header(ptr);	
-	if (hdr == NULL) return NULL;
-	if (new_size > SIZE_MAX - (ALIGNMENT - 1)) return NULL;
+	if (hdr == NULL) {
+		write_flags(flags);
+		return NULL;
+	}
+	if (new_size > SIZE_MAX - (ALIGNMENT - 1)) {
+		write_flags(flags);
+		return NULL;
+	}
 	new_size = ALIGN_UP(new_size, ALIGNMENT);
-	if (new_size == hdr->size) return ptr; // We don't need to do extra work.
+	if (new_size == hdr->size) {
+		write_flags(flags);
+		return ptr; // We don't need to do extra work.
+	}
 
 	if (new_size > hdr->size) {
 		header_t *next = hdr->next;
@@ -278,15 +297,20 @@ void *realloc(void *ptr, size_t new_size) {
 			}
 
 			hdr->is_free = false;
+			write_flags(flags);
 			return ptr;
 		}
 	}
 
 	void *new_ptr = malloc(new_size);
-	if (new_ptr == NULL) return NULL;
+	if (new_ptr == NULL) {
+		write_flags(flags);
+		return NULL;
+	}
 	size_t copy_size = hdr->size < new_size ? hdr->size : new_size;
 	memcpy(new_ptr, ptr, copy_size);
 	free(ptr);
+	write_flags(flags);
 	return new_ptr;
 }
 
@@ -316,6 +340,7 @@ void print_heap_memory_data() { // NOTE: ALSO A DEBUG FUNCTION
 	}
 	return;
 }
+
 bool heap_check(void) {
 	header_t *current = first_block;
 	header_t *previous = NULL;
@@ -328,6 +353,8 @@ bool heap_check(void) {
 		faster_current = faster_current->next->next;
 		if (current == faster_current) return false; // we have a cycle!
 	}
+
+	// HAHAHAHAHA IT NEVER ENDS IT NEVER ENDS SEND HELP
 
 	current = first_block;
 	while (current) {

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #if defined(__is_libk)
 #include <sys/osname.h>
+#include <arch/interrupts.h>
 extern void halt(void);
 #endif
 
@@ -13,6 +14,7 @@ void abort(const char* cause) {
 	printf("\e[1mCause: %s\n", cause);
 	printf("\e[30;101m%s\n", "FATAL ERROR");
 	printf("\e[0;31m%s\n", "Restart the machine to reset the system.");
+	disable_interrupts();
 	halt();
 #else
 	// TODO: Abnormally terminate the process as if by SIGABRT.

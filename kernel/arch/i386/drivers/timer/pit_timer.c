@@ -1,6 +1,6 @@
 #include <stdint.h>
 #include <drivers/timer.h>
-#include "../../io.h"
+#include <arch/io.h>
 
 #define PIT_FREQUENCY 1193182
 
@@ -31,7 +31,16 @@ void timer_initialize(int frequency) {
 }
 
 uint64_t get_ticks(void) {
-	return tick_count;
+	// INFO: We'll need to add a 64-bit flag to enable this in compilation,
+	// but because we're only in i686, let's keep it disabled for now.
+	// return tick_count;
+	uint32_t high1, low, high2;
+	do { // in 32-bit systems, 64-bit retrieval occurs in two parts.
+		high1 = (uint32_t)(tick_count >> 32);
+		low = (uint32_t)tick_count; // we need to check for if the counter increments between these two parts,
+		high2 = (uint32_t)(tick_count >> 32); // and if it doesn't, try again. Else we could be teleported to the future!
+	} while (high1 != high2);
+	return ((uint64_t)high1 << 32) | low;
 }
 
 // pit_timer.c - This driver handles setting up the PIT and timer interrupts. Right now, the only thing that the timer interrupt

@@ -15,13 +15,6 @@ void kernel_init(void);
  * OUTPUT - NULL */
 void random_init(void);
 
-/* halt
- * PURPOSE - Mainly for debug; halts the computer using cli / hlt
- * INPUT - NULL
- * OUTPUT - NULL */
-__attribute__((__noreturn__))
-void halt(void);
-
 /* breakpoint
  * PURPOSE - Halts all execution and starts Neutrino
  * INPUT - NULL

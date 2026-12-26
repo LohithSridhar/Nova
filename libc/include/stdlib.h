@@ -16,6 +16,10 @@ void __stack_chk_fail(void);
 
 void __ssp_init(uint32_t);
 
+#ifdef __is_libk
+int heap_initialize(size_t);
+#endif
+
 /* malloc
  * PURPOSE - Possibly THE most used funciton in C. Allocates memory to the heap.
  * INPUT - size_t size (size of region to mallocate ;D)

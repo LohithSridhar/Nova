@@ -5,22 +5,18 @@
 #include <string.h>
 #include <stdio.h>
 #include <sys/osname.h>
-#include <drivers/tty.h>
+#include <drivers/console.h>
 #include <drivers/keyboard.h>
 #include <drivers/timer.h>
-#include "io.h"
-#include "interrupts.h"
+#include <arch/io.h>
+#include <arch/interrupts.h>
 #include <kernel/paging.h>
 #include <kernel/scheduler.h>
 #include <kernel/kernel_init.h>
-
-extern int heap_initialize(size_t);
-
-#define GDT_ENTRIES 4
-#define KERNEL_STACK_TOP 0x200000
+#include <kernel/params.h>
 
 static bool in_breakpoint = false;
-static bool currently_in_breakpoint = false;
+bool currently_in_breakpoint = false;
 
 static inline void set_kernel_stack(void) {
 	__asm__ volatile ("movl %0, %%esp" : : "r"(KERNEL_STACK_TOP) : );
@@ -118,16 +114,22 @@ bool currently_in_a_breakpoint() { // Why??????????
 
 inline void breakpoint(void) {
 	in_breakpoint = true;
-	currently_in_breakpoint = true;
 	__asm__ volatile ("int $0x3");
 	in_breakpoint = false;
-	currently_in_breakpoint = false;
 }
 
-extern void timer_initialize(int);
-
 void random_init(void) { // lmao this is so simple
-	srand(timenum);
+	srand(0);
+}
+
+bool in_atomic(void) {
+	// 1. Are interrupts disabled on this CPU? (e.g. inside an IRQ or panic)
+	uint32_t eflags;
+	asm volatile("pushfl; popl %0" : "=r"(eflags));
+	bool irqs_disabled = !(eflags & (1 << 9));
+
+	// 2. Or is the IKD / panic handler currently active?
+	return irqs_disabled || currently_in_a_breakpoint();
 }
 
 thread_t kernel_thread;
@@ -141,9 +143,24 @@ void init_kernel_thread(void) {
     // Set up kernel thread
     kernel_thread.context = NULL; // This will be done on context_switch :D
     kernel_thread.stackbase = (uint8_t *)stackptr;
-    kernel_thread.state = THREAD_RUNNING;
+
+	kernel_thread.magic = 0xCAFEBABE;
     kernel_thread.id = 0x0; // kernel thread id 0 or reserved number
+	strcpy(kernel_thread.name, "kernel");
     kernel_thread.next = NULL;
+
+    kernel_thread.state = THREAD_RUNNING;
+	kernel_thread.block_reason = BLOCK_NONE;
+	kernel_thread.wakeup_tick = 0;
+	kernel_thread.priority = 0;
+	kernel_thread.effective_priority = 0;
+
+	kernel_thread.wait_queue_prev = NULL;
+	kernel_thread.wait_queue_next = NULL;
+	kernel_thread.join_queue.queue_head = NULL;
+	kernel_thread.join_queue.queue_tail = NULL;
+	kernel_thread.join_queue_len = 0;
+	kernel_thread.waiting_for = NULL;
 	return;
 }
 
@@ -161,9 +178,9 @@ void kernel_init(void) {
 	outb(0x21, 0xFC);                            // Master PIC: 11111100b = enable IRQ0, IRQ1
 	outb(0xA1, 0xFF);                            // Slave PIC: mask all
 
-	tty_initialize();
+	console_initialize();
 	if (heap_initialize(8192) != 0) abort("Heap Init Failure");
-	timer_initialize(10000);
+	timer_initialize(1000);
 	keyboard_initialize();
 	paging_initialize();
 	init_kernel_thread();
@@ -180,11 +197,4 @@ void kernel_exit(void) {
 	return;
 }
 
-__attribute__((__noreturn__))
-void halt(void) {
-	disable_interrupts();
-	while (1) {};
-	__builtin_unreachable();
-}
-
-// kernel_init.c - While it's called kernel_init, it (currently) covers everything from random numbers to halting the kernel.
+// kernel_init.c - While it's called kernel_init, it (currently) covers everything from random numbers to initializing the kernel.

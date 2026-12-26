@@ -1,6 +1,6 @@
-# Nova Muon (v0.1.9.3)
+# Nova Muon (v0.1.9.4)
 
-_A hobby operating system for x86, featuring plug-and-play drivers, a preemptive round-robin scheduler, and a comprehensive kernel to test it. Made for educational use by me, Lohith._
+_A hobby operating system for x86, featuring plug-and-play drivers, a preemptive priority-based scheduler, and a comprehensive kernel to test it. Made for educational use by me, Lohith._
 
 ---
 
@@ -69,17 +69,18 @@ Remember to clean after running the program if making changes, as `make iso` ass
 
 ## Roadmap
 
-- [x] Optimisation of I/O (also added holding keys for the PS/2)
-- [x] SSP and Improved Safety and Privacy features
 - [x] Improved printf and scanf architecture (for futureproofing with FILE type)
 - [x] New Name! (Muon)
 - [x] Basic Non-Switching Paging
 - [x] Multithreading
 - [x] Best-Fit Memory Management
-- [ ] Mutexes & Spinlocks
+- [x] Mutexes
+- [ ] Thread Prioritization
 - [ ] Improved IKD with Stack Traceback
 - [ ] New Name (again) (Quark)
-- [ ] Disk Driver
+- [ ] Disk Driver & initrd
+- [ ] Dynamic Paging
+- [ ] SMP & Multicoring
 
 ---
 
@@ -103,4 +104,4 @@ This ensures that the project and any derivatives remain free and open-source un
 ## Credits
 
 - Lead Developer: Lohith (more like _only_ developer, but okay)
-- Inspired by the [OSDev Wiki](https://wiki.osdev.org/Main_Page) (although not in the attitude), Namely their [Meaty Skeleton](https://wiki.osdev.org/Meaty_Skeleton) OS Structure.
+- Formerly Inspired by the [OSDev Wiki](https://wiki.osdev.org/Main_Page) (although not in the attitude), Namely their [Meaty Skeleton](https://wiki.osdev.org/Meaty_Skeleton) OS Structure, although this has evolved into its own thing with time.

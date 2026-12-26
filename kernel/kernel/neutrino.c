@@ -4,9 +4,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <arch/interrupts.h>
 #include <stdbool.h>
 #include <ctype.h>
 #include <sys/osname.h>
+#ifdef __is_debug
+#include <kernel/sync.h>
+#endif
 
 #define IS_SPECIAL (c == 0x00 || c == 0xFF || c == 0x0A || c == 0x08)
 #define IS_PRINTABLE (c >= 0x20 && c <= 0x7E)
@@ -73,7 +77,8 @@ void debugger() {
 	unsigned int arg3 = 1;
 	while (1) {
 		printf("\e[32;40mroot> \e[0m"); // TODO: think of something creative to put here
-		scanf("%s %s %X %X", command, arg1, &arg2, &arg3);
+		scanf("%s %s %X %X", command, arg1, &arg2, &arg3); // INFO: Yes, this does mean that commands are remembered without
+		// Clearing the arguments, but that's intentional; pressing enter for now just runs the command again.
 		for (int i = 0; command[i] != '\0'; i++) command[i] = tolower(command[i]);
 		for (int i = 0; arg1[i] != '\0'; i++) arg1[i] = tolower(arg1[i]);
 		printf("\e[94;40m");
@@ -84,6 +89,10 @@ void debugger() {
 			!strcmp(arg1, "hh")) {printf("printing heap header data...\n"); print_heap_header_data();}
 			else if (!strcmp(arg1, "heap_memory") || !strcmp(arg1, "heapmemory") || !strcmp(arg1, "heap-memory") ||
 			!strcmp(arg1, "hm")) {printf("printing heap memory data...\n"); print_heap_memory_data();}
+			else if (!strcmp(arg1, "threads") || !strcmp(arg1, "t")) {printf("printing thread header data...\n"); scheduler_print();}
+#ifdef __is_debug
+			else if (!strcmp(arg1, "mutexes") || !strcmp(arg1, "mx")) {printf("printing mutex info...\n"); print_mutex();}
+#endif
 			else if (!strcmp(arg1, "registers") || !strcmp(arg1, "regs") || !strcmp(arg1, "reg") ||
 			!strcmp(arg1, "r")) {printf("printing registers...\n"); print_registers();}
 			else if (!strcmp(arg1, "memory") || !strcmp(arg1, "mem") || !strcmp(arg1, "m")) {printf("printing memory...\n");
@@ -103,6 +112,12 @@ void debugger() {
 		} else if (!strcmp(command, "assert") || !strcmp(command, "ass") || !strcmp(command, "a")) {
 			if (!strcmp(arg1, "heap_integrity") || !strcmp(arg1, "heapintegrity") || !strcmp(arg1, "heap-integrity") ||
 			!strcmp(arg1, "hi")) {printf("Asserting heap integrity...\n"); printf(heap_check() ? "\e[92mHeap is working as expected!\e[0m\n" : "\e[91mHeap is corrupted.\e[0m\n");}
+			else if (!strcmp(arg1, "scheduler_integrity") || !strcmp(arg1, "schedulerintegrity") || !strcmp(arg1, "scheduler-integrity") ||
+			!strcmp(arg1, "si")) {printf("Asserting scheduler integrity...\n"); printf(thread_check() ? "\e[92mScheduler is working as expected!\e[0m\n" : "\e[91mScheduler is corrupted.\e[0m\n");}
+#ifdef __is_debug
+			else if (!strcmp(arg1, "mutex_integrity") || !strcmp(arg1, "mutexintegrity") || !strcmp(arg1, "mutex-integrity") ||
+			!strcmp(arg1, "mi")) {printf("Asserting mutex integrities...\n"); printf(mutex_check() ? "\e[92mMutexes are working as expected!\e[0m\n" : "\e[91mMutexes are corrupted.\e[0m\n");}
+#endif
 			else printf("\e[35massert: unrecognised assertion: \e[91m%s\e[35m\nType \"help\" for valid subcommands.\n", arg1);
 		} else if (!strcmp(command, "help") || !strcmp(command, "man") || !strcmp(command, "h")) {
 			printf("Neutrino - IKD for NovaOS - Manual\n");
@@ -115,10 +130,18 @@ void debugger() {
 			printf("\e[94;40mprint/p - print relevant data. Available print subcommands:\n");
 			printf("\e[34;40m\tstack/s - print stack region.\n\tregisters/regs/reg/r - print registers.\n");
 			printf("\tmemory - print memory region based on next arguments:\n\t\tmemory region start\n\t\tmemory region size\n");
-			printf("\theap_headers/hh - print the header information of all heap blocks.\n\theap_memory/hm - ");
-			printf("print the header and memory info of the blocks.\n");
+			printf("\theap_headers/hh - print the header information of all heap blocks.\n");
+			printf("\theap_memory/hm - print the header and memory info of the blocks.\n");
+			printf("\tthreads/t - prints the header information of all threads.\n");
+#ifdef __is_debug
+			printf("\tmutex/mx - prints the information of all mutexes.\n");
+#endif
 			printf("\e[94;40massert/ass/a - assert the integrity of system processes. Available assertions:\n");
 			printf("\e[34;40m\theap_integrity/hi - assert the stability of the heap.\n");
+			printf("\tscheduler_integrity/si - assert the stability of the scheduler.\n");
+#ifdef __is_debug
+			printf("\tmutex_integrity/mi - assert the stability of all mutexes & the linked list that contains them.\n");
+#endif
 			printf("\e[94;40mNote that any underscores (_) are interchangable with dashes (-) or nothing ().\n");
 		} else {
 			printf("\e[35;40mUnrecognised command: ");
@@ -131,6 +154,8 @@ void debugger() {
 
 extern void neutrino_init(void);
 extern void neutrino_fini(void);
+
+extern thread_t *idle_thread;
 
 void enter_neutrino() {
 	scheduler_freeze();

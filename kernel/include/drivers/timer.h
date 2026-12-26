@@ -1,6 +1,8 @@
 #pragma once
 #include <stdint.h>
 
+void timer_initialize(int);
+
 /* timer_interrupt
  * PURPOSE - handles the regular interrupts that a computer's timer chip sends.
  * INPUT - NULL

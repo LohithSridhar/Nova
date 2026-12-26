@@ -8,7 +8,10 @@
 #include <drivers/keyboard.h>
 #include <kernel/kernel_init.h>
 #include <kernel/cursor.h>
-#include "../../io.h"
+#include <kernel/scheduler.h>
+#include <kernel/sync.h>
+#include <arch/interrupts.h>
+#include <arch/io.h>
 
 #define KEYBOARD_INPUT_PORT 0x60
 #define EO(x) (0xE000 | (x))
@@ -310,27 +313,53 @@ static bool caps_delay;
 static bool arrowkey_pressed;
 static bool overtype;
 static scan_code_t key_pressed;
+mutex_t keyboard_read_mutex;
+// TODO: Ideally, threads should have a keyboard reading queue, but we aren't adding it for some time.
 
 void clear_buffer(void) {
+	uint32_t flags = read_flags();
+	disable_interrupts();
 	memset(scanbuffer, 0, sizeof(scanbuffer));
 	scanindex = 0;
+	write_flags(flags);
 	return;
 }
 
 void keyboard_initialize(void) {
+	disable_interrupts();
 	clear_buffer();
 	overtype = false;
 	shift_pressed = false;
 	debug_trigger = 0;
 	scanindex = 0;
+	mutex_init(&keyboard_read_mutex);
+	enable_interrupts();
 	return;
 }
 
 void keyboard_debug_init(void) {
+	uint32_t flags = read_flags();
+	disable_interrupts();
 	clear_buffer();
 	debug_trigger = 0;
 	scanindex = 0;
 	arrowkey_pressed = false;
+	write_flags(flags);
+	return;
+}
+
+extern bool in_atomic(void); // yes I did just copy paste this from console how could you tell
+
+static inline void keyboard_read_lock(void) {
+	if (!in_atomic()) {
+		mutex_lock(&keyboard_read_mutex);
+	}
+}
+
+static inline void keyboard_read_unlock(void) {
+	if (!in_atomic()) {
+		mutex_unlock(&keyboard_read_mutex);
+	}
 }
 
 static const char* get_key_representation(scan_code_t sc_raw, bool extended) {
@@ -339,16 +368,16 @@ static const char* get_key_representation(scan_code_t sc_raw, bool extended) {
 		uint8_t code = sc & 0xFF;
 		const char *name = extended_scancode_strings[code];
 		if (memcmp(name, "ARROWUPK", 8) == 0) {
-			tty_scroll_up();
+			console_scroll_up();
 			return nop_string;
 		} else if (memcmp(name, "ARRWDWNK", 8) == 0) {
-			tty_scroll_down();
+			console_scroll_down();
 			return nop_string;
 		} else if (memcmp(name, "NAVPAGUP", 8) == 0) {
-			tty_scroll_start();
+			console_scroll_start();
 			return nop_string;
 		} else if (memcmp(name, "NAVPGDWN", 8) == 0) {
-			tty_scroll_end();
+			console_scroll_end();
 			return nop_string;
 		} else {
 			//printf(name ? name : "UNKNOWN_EXTENDED");
@@ -395,16 +424,21 @@ static const char* get_key_representation(scan_code_t sc_raw, bool extended) {
 }
 
 char read_buffer(void) {
+	uint32_t flags = read_flags();
+	disable_interrupts();
 	if (scanindex == 0 || scanbuffer[0] & 0b10000000) {
+		write_flags(flags);
 		return (char) -1;
 	}
 
 	const char* key = get_key_representation(scanbuffer[0], (scanbuffer[0] & 0xE000) == 0xE000);
-	if (key[0] == '\0') {
-		return '\0';
-	}
 	if (key == NULL) {
+		write_flags(flags);
 		return (char) -1;
+	}
+	if (key[0] == '\0') {
+		write_flags(flags);
+		return '\0';
 	}
 	for (int i = 0; i < 199; i++) scanbuffer[i] = scanbuffer[i+1];
 	scanbuffer[199] = 0;
@@ -416,32 +450,39 @@ char read_buffer(void) {
 	if (strlen(key) == 1) {
 		if (!arrowkey_pressed) {
 			arrowkey_pressed = key[0] == NOP;
+			write_flags(flags);
 			return (char) key[0];
 		} else {
 			arrowkey_pressed = false;
+			write_flags(flags);
 			return (char) -1;
 		}
 	} else {
 		if (!arrowkey_pressed) {
 			bool left_key = strcmp(key, "ARRWLFTK");
 			arrowkey_pressed = (left_key) || (strcmp(key, "ARWRGHTK")); // TODO: merge this with the up/down keys
+			write_flags(flags);
 			return arrowkey_pressed ? (left_key ? 'l' : 'r') : -1;
 		} else {
+			write_flags(flags);
 			return (char) -1;
 		}
 	}
 }
 
 void read_keyboard(char *buffer, size_t buflen, bool silent) {
+	keyboard_read_lock();
 	clear_buffer();
 	memset(buffer, '\0', buflen);
 	uint16_t length = 0;
 	size_t cursor_position_in_field = 0;
 	if (silent) putchar(219);
-	while (length < buflen) {
+	while (length < buflen - 1) {
 		int key = read_buffer();
 		if (key == -1 || key == 0xA5 || key == -224 || ((unsigned int) key & 0x000000FF) == 0x0000020 || key == NOP) {
 			// Nothing to read. WHY IS THERE AN 0xA5 and -224? Only god and the keyboard know.
+			// ...well, there's a 3rd person in-the-know now. 224 as in 0xE0, for extra scancode space,
+			// 0xA5 as in the break sequence. This is if one of these manages to slip through.
 			continue;
 		} else if (key == '\r') {
 			key = ' ';
@@ -449,19 +490,19 @@ void read_keyboard(char *buffer, size_t buflen, bool silent) {
 			if (key == 'l') {
 				if (cursor_position_in_field > 0) {
 					cursor_position_in_field--;
-					if (!silent) tty_change_leftright_position(-1);
+					if (!silent) console_change_leftright_position(-1);
 				}
 				continue;
 			} else if (key == 'r') {
 				if (cursor_position_in_field < length) {
 					cursor_position_in_field++;
-					if (!silent) tty_change_leftright_position(1);
+					if (!silent) console_change_leftright_position(1);
 				}
 				continue;
 			}
 		}
 		if (!silent && key != '\b') {
-			if (!tty_at_end()) tty_scroll_end();
+			if (!console_at_end()) console_scroll_end();
 			if (overtype) putchar(key);
 			else {
 				if (key == '\0' || key == '\n') putchar('\n');
@@ -478,7 +519,7 @@ void read_keyboard(char *buffer, size_t buflen, bool silent) {
 
 			if (!(cursor_position_in_field > 0 && length > 0)) continue;
 			cursor_position_in_field--;
-			if (!silent) tty_change_leftright_position(-1);
+			if (!silent) console_change_leftright_position(-1);
 			
 			// Decrease length and null-terminate
 			length--;
@@ -495,7 +536,7 @@ void read_keyboard(char *buffer, size_t buflen, bool silent) {
 
 			// Move cursor back to new cursor position
 			int move_left_amount = (int)(length - cursor_position_in_field + 1);
-			tty_change_leftright_position(-move_left_amount);
+			console_change_leftright_position(-move_left_amount);
 			continue;
 		}
 
@@ -510,20 +551,21 @@ void read_keyboard(char *buffer, size_t buflen, bool silent) {
 		buffer[cursor_position_in_field] = (char) key;
 		if (length != cursor_position_in_field+1) {
 			for (size_t i = cursor_position_in_field+1; i < length; i++) putchar(buffer[i]);
-			if (!silent) tty_change_leftright_position(((int) cursor_position_in_field+1) - ((int) length));
+			if (!silent) console_change_leftright_position(((int) cursor_position_in_field+1) - ((int) length));
 		}
 		cursor_position_in_field++;
 	}
 
-	// Enter-null-terminate the buffer
-	buffer[length+1] = '\0';
-	tty_scroll_end();
+	// Null-terminate the buffer
+	buffer[length] = '\0';
+	console_scroll_end();
 	
 	if (silent) putchar('\b');
 	if (length >= buflen) {
 		putchar('\n');
 	}
 
+	keyboard_read_unlock(); // how is this the moment I realise this function has only one return endpoint
 	return;
 }
 

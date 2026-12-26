@@ -1,5 +1,5 @@
-#include "interrupts.h"
-#include "io.h"
+#include <arch/interrupts.h>
+#include <arch/io.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -19,8 +19,6 @@
 #define ICW1_INIT    0x10
 #define ICW1_ICW4    0x01
 #define ICW4_8086    0x01
-
-volatile int timenum = 0; // temp until timers/semaphores are introd to the os
 
 void pic_remap(int offset1, int offset2) {
 	uint8_t a1 = inb(PIC1_DATA);
@@ -72,8 +70,8 @@ static inline void idt_load(void* idt_ptr) {
 }
 
 void irq_handler(int irq_num) {
-	outb(0x20, 0x20); // This needs to be here, as a thread switch before this would lead to interupts being disabled
 	if (irq_num >= 8) outb(0xA0, 0x20);
+	if (irq_num == 0 || irq_num == 1) outb(0x20, 0x20); // This needs to be here, as a thread switch before this would lead to interupts being disabled
 	switch (irq_num) {
 		case 0:
 			timer_interrupt();
@@ -82,8 +80,8 @@ void irq_handler(int irq_num) {
 			keyboard_interrupt();
 			break;
 		case 3:
-			if (in_a_breakpoint()) {
-				create_thread(enter_neutrino); // This will automatically put it as next-in-line for our scheduler
+			if (in_a_breakpoint() && !currently_in_a_breakpoint()) {
+				create_thread(enter_neutrino, "neutrino", 0); // This will automatically put it as next-in-line for our scheduler
 			} else {
 				printf("UNHANDLED EXCEPTION/INTERRUPT: 0x%X\n", irq_num);
 				__stack_chk_fail(); // SSP Calls the Debugger for some reason?

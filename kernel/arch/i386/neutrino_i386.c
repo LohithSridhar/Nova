@@ -2,9 +2,11 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <drivers/keyboard.h>
-#include <drivers/tty.h>
-#include "io.h"
-#include "interrupts.h"
+#include <drivers/console.h>
+#include <arch/io.h>
+#include <arch/interrupts.h>
+
+extern bool currently_in_breakpoint;
 
 typedef struct regs {
 	uint32_t gs, fs, es, ds;                          // pushed old segment registers
@@ -86,25 +88,16 @@ void print_stack() {
 }
 
 void neutrino_init(void) { // We only need this because we need to preserve a lot of things while resetting others.
-	tty_save_screen();
-	disable_interrupts();                        // External: asm cli
-
-	idt_init();
-	pic_remap(0x20, 0x28);                       // Remap PIC
-
-	// Only unmask desired IRQs (timer, keyboard)
-	outb(0x21, 0xFC);                            // Master PIC: 11111100b = enable IRQ0, IRQ1
-	outb(0xA1, 0xFF);                            // Slave PIC: mask all
-
-	enable_interrupts();                         // External: asm sti
-
-	tty_initialize();
+	currently_in_breakpoint = true;
+	console_save_screen();
+	console_reset();
 	keyboard_debug_init();
 	return;
 }
 
 void neutrino_fini(void) {
-	tty_load_screen(); // This is literally only becuase Neutrino is too high-level for that kind of driver manipulation.
+	console_load_screen(); // This is literally only becuase Neutrino is too high-level for that kind of driver manipulation.
+	currently_in_breakpoint = false;
 	return;
 }
 

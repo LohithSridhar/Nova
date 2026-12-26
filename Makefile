@@ -4,10 +4,11 @@ KEYBOARD?=ps2
 TIMER?=pit
 OS_SUBNAME?=Muon
 OSNAME?=Nova $(OS_SUBNAME)
-OSVERSION?=v0.1.9.3
+OSVERSION?=v0.1.9.4
 ISONAME?=Nova$(OS_SUBNAME).iso
 OSFULLNAME?=$(OSNAME) ($(OSVERSION))
 BOOTSPLASH?=false
+DEBUG?=false
 ARCH:=$(shell if echo "$(HOST)" | grep -Eq 'i[[:digit:]]86-'; then echo i386; else echo "$(HOST)" | grep -Eo '^[[:alnum:]_]*'; fi)
 SYSTEM_HEADER_PROJECTS=libc kernel
 PROJECTS=libc kernel
@@ -84,11 +85,17 @@ LDFLAGS:=$(LDFLAGS)
 LIBS:=$(LIBS) -nostdlib -lk -lgcc
 ARCHDIR=arch/$(ARCH)
 
+ifeq ("$(DEBUG)","true")
+CFLAGS:=$(CFLAGS) -D__is_debug
+CPPFLAGS:=$(CPPFLAGS) -D__is_debug
+endif
+
 include libc/make.config
+include kernel/make.config
 include kernel/$(ARCHDIR)/make.config
 include libc/$(ARCHDIR)/make.config
 CFLAGS:=$(CFLAGS) $(KERNEL_ARCH_CFLAGS)
-KERNEL_CPPFLAGS:=$(CPPFLAGS)  -D__is_kernel -Iinclude $(KERNEL_ARCH_CPPFLAGS)
+KERNEL_CPPFLAGS:=$(CPPFLAGS)  -D__is_kernel -D__is_libk -Iinclude $(KERNEL_ARCH_CPPFLAGS)
 LDFLAGS:=$(LDFLAGS) $(KERNEL_ARCH_LDFLAGS)
 LIBS:=$(LIBS) $(KERNEL_ARCH_LIBS)
 CFLAGS:=$(CFLAGS) $(ARCH_CFLAGS)
@@ -98,21 +105,6 @@ LIBK_CFLAGS:=$(LIBK_CFLAGS) $(KERNEL_ARCH_CFLAGS) -g2
 LIBK_CPPFLAGS:=$(LIBK_CPPFLAGS) -D__is_libk $(KERNEL_ARCH_CPPFLAGS)
 KERNEL_ARCH_OBJS:=$(strip $(KERNEL_ARCH_OBJS))
 ARCH_FREEOBJS:=$(strip $(ARCH_FREEOBJS))
-
-# NOTE: the video driver has the same $(SCREEN) name as the tty driver.
-DRIVER_OBJS=\
-kernel/$(ARCHDIR)/drivers/tty/$(SCREEN)_tty.o \
-kernel/$(ARCHDIR)/drivers/keyboard/$(KEYBOARD)_keyboard.o \
-KERNEL/$(ARCHDIR)/drivers/timer/$(TIMER)_timer.o
-
-KERNEL_C_OBJS=\
-$(KERNEL_ARCH_OBJS) \
-$(DRIVER_OBJS) \
-kernel/kernel/kernel.o \
-kernel/kernel/neutrino.o \
-kernel/kernel/paging.o \
-kernel/kernel/scheduler.o
-KERNEL_C_OBJS:=$(strip $(KERNEL_C_OBJS))
 
 KERNEL_OBJS=\
 kernel/$(ARCHDIR)/crti.o \
@@ -146,7 +138,7 @@ BINARIES=libk.a
 
 .PHONY: all headers install-kernel install-libs grub-cfg build run clean cycle line-count \
 quick-run Nova.iso NovaOS.iso iso debug quick-debug clean-iso kernel-binaries libc-binaries \
-libk-binaries Done
+libk-binaries Done clean-build clean-libs
 
 all: nova.kernel $(BINARIES)
 
@@ -155,11 +147,13 @@ headers:
 	$(info Building system root directory...)
 	@mkdir -p "$(SYSROOT)"
 	@mkdir -p $(SYSROOT)$(INCLUDEDIR)
+	@mkdir -p $(SYSROOT)$(INCLUDEDIR)/arch
 	$(info Copying headers...)
 	@echo '#define OS_NAME "$(OSNAME)"\n#define OS_VERSION "$(OSVERSION)"\n#define \
 	OS_FULL_NAME "$(OSFULLNAME)"\n// osname.h - The only purpose of this header \
 	is to centralise our OS name in here.' > libc/include/sys/osname.h
 	@cp -R */include/. $(SYSROOT)$(INCLUDEDIR)/.
+	@cp -R kernel/$(ARCHDIR)/include/. $(SYSROOT)$(INCLUDEDIR)/arch/.
 
 Done:
 	@echo
@@ -223,6 +217,14 @@ kernel/$(ARCHDIR)/crtbegin.o kernel/$(ARCHDIR)/crtend.o:
 	$(info Assembling $(<F)..)
 	@$(CC) -MD -c $< -o $@ $(CFLAGS) $(CPPFLAGS)
 
+%.k.o: %.c
+	$(info Compiling $(<F)...)
+	@$(CC) -MD -c $< -o $@ -std=gnu11 $(CFLAGS) $(KERNEL_CPPFLAGS)
+
+%.k.o: %.s
+	$(info Assembling $(<F)..)
+	@$(CC) -MD -c $< -o $@ $(CFLAGS) $(KERNEL_CPPFLAGS)
+
 %.libk.o: %.c
 	$(info Compiling $(<F)...)
 	@$(CC) -MD -c $< -o $@ -std=gnu11 $(LIBK_CFLAGS) $(LIBK_CPPFLAGS)
@@ -262,7 +264,7 @@ grub-cfg:
 $(ISONAME) NovaOS.iso Nova.iso iso: build grub-cfg
 	$(info mkrescue-ing $(ISONAME)...)
 	@$(GRUB)-mkrescue -o $(ISONAME) isodir 2>/dev/null
-	@$(MAKE) clean
+	@$(MAKE) clean-build
 
 run: $(ISONAME)
 	$(info Emulating on $(ARCH) QEMU with en-us keyboard on cdrom...)
@@ -274,7 +276,7 @@ quick-run:
 	@qemu-system-$(ARCH) -k en-us -cdrom $(ISONAME) 2>/dev/null
 
 debug:
-	@$(MAKE) $(ISONAME)
+	@$(MAKE) $(ISONAME) DEBUG=true
 	$(info Emulating on $(ARCH) QEMU with en-us keyboard on cdrom...)
 	@(qemu-system-$(ARCH) -k en-us -s -S -cdrom $(ISONAME) 2>/dev/null &)
 	$(info Starting gdb...)
@@ -287,12 +289,12 @@ quick-debug:
 	$(info Starting gdb...)
 	@(sleep 1 && gdb sysroot/boot/nova.kernel)
 
-clean:
+clean-build:
 	$(info Deleting Objects and Dependancies...)
-	@rm -rf $(KERNEL_OBJS) $(LIBC_OBJS) $(LIBK_OBJS) *.o */*.o */*/*.o */*/*/*.o */*/*/*/*.o
-	@rm -rf $(KERNEL_OBJS:.o=.d) $(LIBC_OBJS:.o=.d) $(LIBK_OBJS:.o=.d) *.d */*.d */*/*.d */*/*/*.d */*/*/*/*.d
+	@rm -rf $(KERNEL_OBJS) $(LIBC_OBJS) $(LIBK_OBJS) *.o */*.o */*/*.o */*/*/*.o */*/*/*/*.o */*/*/*/*/*.o
+	@rm -rf $(KERNEL_OBJS:.o=.d) $(LIBC_OBJS:.o=.d) $(LIBK_OBJS:.o=.d) *.d */*.d */*/*.d */*/*/*.d */*/*/*/*.d */*/*/*/*/*.d
 	$(info Deleting file structures...)
-	@rm -rf isodir
+	@rm -rf isodir "isodir 2"
 	$(info Deleting generated headers...)
 	@rm -rf libc/include/sys/osname.h
 	$(info Run rm -f $(ISONAME) or make clean-iso to remove the .iso file.)
@@ -304,7 +306,9 @@ clean-libs:
 
 clean-iso:
 	$(info Deleting iso... (did you really need a target for this?))
-	@rm -rf $(ISONAME) sysroot
+	@rm -rf $(ISONAME) sysroot sysroot\ 2
+
+clean: clean-build clean-libs clean-iso
 
 cycle: run clean-iso
 

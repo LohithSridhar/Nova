@@ -4,10 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
-#include "../../../kernel/arch/i386/interrupts.h" // FIXME: Please add thread-safety functions instead of having to use asm instructions
-
-extern void enable_atomic(void); // FIXME:
-extern void disable_atomic(void); // FIXME:
+#include <arch/interrupts.h>  // FIXME: Please add thread-safety functions instead of having to use asm instructions
+#include <kernel/scheduler.h>
 
 // Helper: parse hex integer (lower or upper case)
 static int parse_hex(const char *s, int *out) {
@@ -27,7 +25,6 @@ static int parse_hex(const char *s, int *out) {
 }
 
 int scanf(const char *format, ...) {
-	enable_atomic();
 	char buf[256];
 	if (!fgets(buf, sizeof(buf))) return 0;
 	va_list ap;
@@ -80,7 +77,6 @@ int scanf(const char *format, ...) {
 		}
 	}
 	va_end(ap);
-	disable_atomic();
 	return assigned;
 }
 
