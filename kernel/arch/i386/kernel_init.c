@@ -182,7 +182,7 @@ void kernel_init(void) {
 	if (heap_initialize(8192) != 0) abort("Heap Init Failure");
 	timer_initialize(1000);
 	keyboard_initialize();
-	paging_initialize();
+	// paging_initialize(); Not for now.
 	init_kernel_thread();
 	scheduler_initialize(1, &kernel_thread);
 	enable_interrupts();

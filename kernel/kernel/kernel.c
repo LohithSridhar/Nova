@@ -237,7 +237,13 @@ int thread_test(void) {
 	return 0;
 }
 
-void kernel_main(void) {
+uint32_t grub_magic;
+void *grub_multiboot_info; // TODO: wait, what type is this?
+
+void kernel_main(uint32_t magic, void *multiboot_info) {
+	grub_magic = magic;
+	grub_multiboot_info = multiboot_info;
+
 	// Standard initalisation and basic bootsplash here.
 	kernel_init();
 	printf("\e[90;40mWelcome to %s\n", OS_FULL_NAME);

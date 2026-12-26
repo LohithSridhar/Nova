@@ -9,7 +9,8 @@
 #define THREAD_STACK_SIZE 4096
 
 #define GDT_ENTRIES 4
-#define KERNEL_STACK_TOP 0x200000
+#define KERNEL_VIRTUAL_BASE 0xC0000000 // Again, this is 3 GB, but it's the standard so we're keeping it the same for now
+#define KERNEL_STACK_TOP (KERNEL_VIRTUAL_BASE + 0x200000)
 
 // params.h - This header's a massive control room for all necessary numbers in the OS
 // that aren't big enough to warrant their own headers.

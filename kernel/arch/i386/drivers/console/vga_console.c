@@ -6,6 +6,7 @@
 #include <arch/io.h>
 #include <drivers/console.h>
 #include <kernel/cursor.h>
+#include <kernel/params.h>
 #include <kernel/kernel_init.h>
 #include <kernel/scheduler.h>
 #include <kernel/sync.h>
@@ -86,7 +87,7 @@ static inline size_t index_to_y(size_t index) {
 	return (index - index_to_x(index)) / VGA_WIDTH;
 }
 
-static uint16_t* VGA_MEMORY = (uint16_t*) 0xB8000;
+static volatile uint16_t *const VGA_MEMORY = (volatile uint16_t *)(KERNEL_VIRTUAL_BASE + 0xB8000);
 static bool console_initialized = false;
 mutex_t console_mutex;
 
@@ -95,7 +96,7 @@ static size_t console_row, console_column;
 static uint16_t cursor_position;
 static uint8_t console_color;
 static uint8_t console_color_public;
-static uint16_t *console_buffer; // Actual screen buffer
+static volatile uint16_t *console_buffer; // Actual screen buffer
 
 // Our custom screenbuffer
 #define SCREENBUFFER_SIZE 500
@@ -169,11 +170,11 @@ void console_initialize(void) {
 	if (console_initialized) {
 		scheduler_release();
 		return;
-	} else {
-		mutex_init(&console_mutex);
-		console_reset();
-		console_initialized = true;
 	}
+	
+	mutex_init(&console_mutex);
+	console_reset();
+	console_initialized = true;
 	scheduler_release();
 	return;
 }
@@ -209,7 +210,10 @@ uint8_t console_getcolor(void) {
 }
 
 static inline void console_update_screen(void) {
-	memcpy(console_buffer, screen_buffer + (current_buffer_pos * VGA_WIDTH), SCREEN_STRIDE * sizeof(uint16_t));
+	const uint16_t *src = screen_buffer + (current_buffer_pos * VGA_WIDTH);
+	for (size_t i = 0; i < SCREEN_STRIDE; i++) {
+		console_buffer[i] = src[i];
+	}
 }
 
 void console_save_screen(void) {
