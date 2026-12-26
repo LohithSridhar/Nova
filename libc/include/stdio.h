@@ -75,5 +75,5 @@ char* fgets(char *, size_t);
  * EXCEPTIONS - -1 outputted (see TODO in .c file) if any error */
 int scanf(const char *, ...);
 
-// stdio.h - This is possibly the most referenced file in all of C, as it outputs and inputs between the program and user.
+// stdio.h - This is possibly the most referenced file in all of C, as it manages outputs and inputs between the program and user.
 // It's primarily known for the universal debug, printf & scanf, and for its collection of %(whatever) format strings.

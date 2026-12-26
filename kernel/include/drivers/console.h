@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* console_color_t
+ * The ANSI Colour key, which is used for the 'console' tty driver. */
 typedef enum {
     CONSOLE_COLOR_BLACK = 0,
     CONSOLE_COLOR_RED,

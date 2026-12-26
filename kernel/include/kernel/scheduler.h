@@ -19,6 +19,7 @@ typedef enum {
 } thread_block_reason_t; // for debug!
 
 // FIXME: DO NOT EDIT THIS I SWEAR TO GOD THIS IS ONLY FOR IA32 MOVE THIS TO AN ARCH HEADER
+// maybe sometime later :]
 typedef struct context {
 	uint32_t ebp;
 	uint32_t ebx;
@@ -98,18 +99,47 @@ void thread_yield(void);
  * OUTPUT - NULL */
 void thread_block(thread_block_reason_t);
 
+/* thread_sleep
+ * PURPOSE - voluntarily shuts down a thread for a set period of PIT ticks
+ * INPUT - uint64_t sleep_ticks (ticks to sleep for)
+ * OUTPUT - NULL */
 void thread_sleep(uint64_t);
 
+/* thread_join
+ * PURPOSE - voluntarily shuts down a thread until another thread completes
+ * INPUT - thread_t *join_target (the thread whose completion we wait for)
+ * OUTPUT - NULL */
 void thread_join(thread_t *);
 
+/* check_if_current_thread
+ * PURPOSE - self-explanatory.
+ * INPUT - thread_t thread
+ * OUTPUT - bool is_current_thread */
 bool check_if_current_thread(thread_t *);
 
+/* get_current_thread
+ * PURPOSE - retrieves the active thread struct
+ * INPUT - NULL
+ * OUTPUT - thread_t *current_thread */
 thread_t *get_current_thread(void);
 
+/* wait_queue_push
+ * PURPOSE - pushes the current thread onto a waiting_queue_t
+ * INPUT - waiting_queue_t *queue (queue to push onto)
+ * OUTPUT - NULL (thread is pushed onto the tail) 
+ * NOTE - This function doesn't block the thread! Do it manually with the proper reason (e.g. BLOCK_JOIN or BLOCK_IO) */
 void wait_queue_push(waiting_queue_t *);
 
+/* wait_queue_pop
+ * PURPOSE - pops and resumes the thread at the head of the waiting_queue_t
+ * INPUT - waiting_queue_t *queue (queue to pop from)
+ * OUTPUT - NULL (thread at the head is set to THREAD_READY) */
 void wait_queue_pop(waiting_queue_t *);
 
+/* wait_queue_free
+ * PURPOSE - frees every thread in a wait_queue_t and reinitializes it
+ * INPUT - waiting_queue_t *queue (queue to free)
+ * OUTPUT - NULL (Every not-dead thread is set to THREAD_READY) */
 void wait_queue_free(waiting_queue_t *);
 
 /* scheduler_initialize
@@ -131,8 +161,16 @@ void scheduler_freeze(void);
  * OUTPUT - NULL */
 void scheduler_release(void);
 
+/* scheduler_print
+ * PURPOSE - prints the scheduler and its stability status (for Neutrino)
+ * INPUT - NULL
+ * OUTPUT - NULL */
 void scheduler_print(void);
 
+/* thread_check
+ * PURPOSE - checks the stability of the scheduler's doubly linked list
+ * INPUT - NULL
+ * OUTPUT - bool scheduler_stable */
 bool thread_check(void);
 
 // scheduler.h - This is the header for the heart of the OS; it handles threads, makes them, quits them,

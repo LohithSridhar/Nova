@@ -18,4 +18,4 @@ flush2:
 
 	ret
 
-# gdt_flush - The file responsible for flushing the GDT and reinitializing it in the CPU when creating the OS' GDT.
+# gdt_flush.s - The file responsible for flushing the GDT and reinitializing it in the CPU when creating the OS' GDT.

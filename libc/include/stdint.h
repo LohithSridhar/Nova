@@ -24,4 +24,4 @@ typedef int intptr_t;
 # define UINT64_MAX __UINT64_C(18446744073709551615)
 #define SIZE_MAX 4294967295u
 
-// stdint.h - This header file is literally just dedicated to giving us nice computer-sensible names for the C types.
+// stdint.h - This header file is just dedicated to giving us nice computer-sensible names for the C types.

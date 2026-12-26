@@ -53,7 +53,7 @@ void mutex_unlock(mutex_t *mutex) {
 	uint32_t flags = read_flags();
 	disable_interrupts();
 	if (mutex->current_owner != get_current_thread()) {
-		abort("Identity theft is a crime?!"); // Uhhh what do threads do when they try to unlock other threads?
+		abort("Identity theft is a crime?!"); // Uhhh what do threads do when they try to unlock other threads' stuff?
 		// Do they SIGABRT, SIGKILL, or just exit without a successful unlock?
 	}
 	mutex->current_owner = NULL;
@@ -117,3 +117,6 @@ void print_mutex(void) {
 	return;
 }
 #endif
+
+// sync.h - The file responsible for managing all sync primitives in the OS, including mutexes, spinlocks, and semaphores.
+// As of now, only mutexes have been created; counting semaphores and spinlocks are coming soon!
