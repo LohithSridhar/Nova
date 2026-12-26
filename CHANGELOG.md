@@ -3,7 +3,7 @@
 All notable changes to this project will be documented in this file.
 ###### yes i am using a decimal SemVer it just feels cleaner okay
 
-## Nova Muon [v0.1.9.4] - 25-Dec-2026
+## Nova Muon [v0.1.9.4] - 26-Dec-2026
 ###### Bit of a long break, eh?
 ### Added
 - Mutexes
