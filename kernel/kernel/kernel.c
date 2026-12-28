@@ -5,6 +5,7 @@
 #include <kernel/kernel_init.h>
 #include <kernel/scheduler.h>
 #include <kernel/sync.h>
+#include <kernel/boot_info.h>
 #include <sys/osname.h>
 
 extern void thread_yield(void);
@@ -240,16 +241,40 @@ int thread_test(void) {
 uint32_t grub_magic;
 void *grub_multiboot_info; // TODO: wait, what type is this?
 
-void kernel_main(uint32_t magic, void *multiboot_info) {
-	grub_magic = magic;
-	grub_multiboot_info = multiboot_info;
+static const char *temp_memory_type_string_converter(mem_region_type_t type) {
+	switch (type) {
+		case MEMORY_REGION_USABLE: return "Usable";
+		case MEMORY_REGION_RESERVED: return "Reserved";
+		case MEMORY_REGION_ACPI_RECLAIMABLE: return "Reclaimable";
+		case MEMORY_REGION_ACPI_NVS: return "NVS (Hibernate)";
+		case MEMORY_REGION_BAD: return "Bad RAM";
+		default: return "Unknown";
+	}
+}
 
+void temp_print_memory_map(const boot_info_t *info) {
+	printf("Memory Map (%u regions, %u MiB usable):\n", (unsigned int)info->region_count,
+			(unsigned int)(info->total_usable_ram / (1024 * 1024)));
+	
+	for (size_t i = 0; i < info->region_count; i++) {
+		const mem_region_t *region = &info->regions[i];
+		printf("\t[%u] 0x%08X%08X - 0x%08X%08X (%s)\n", (unsigned int) i,
+				(uint32_t) (region->base >> 32), (uint32_t)region->base,
+				(uint32_t)((region->base + region->length) >> 32),
+				(uint32_t)(region->base + region->length), temp_memory_type_string_converter(region->type));
+	}
+}
+
+void kernel_main(boot_info_t *boot_info) {
 	// Standard initalisation and basic bootsplash here.
 	kernel_init();
 	printf("\e[90;40mWelcome to %s\n", OS_FULL_NAME);
 	printf("To enter debug mode, press [CTRL]+[OPT/ALT]+[ESC]\e[0m\n\n");
 
 	/* Primary kernel code here. */
+
+	if (boot_info == (boot_info_t *)0x0) abort("Boot Info unavailable.");
+	temp_print_memory_map(boot_info);
 
 	bool thread_working = thread_test();
 	printf(thread_working ? "\e[91;40mThread test failed.\e[0m\n" : "\e[92;40mThread test successful!\e[0m\n");

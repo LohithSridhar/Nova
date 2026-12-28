@@ -10,10 +10,12 @@
 #include <drivers/timer.h>
 #include <arch/io.h>
 #include <arch/interrupts.h>
+#include <arch/multiboot.h>
 #include <kernel/paging.h>
 #include <kernel/scheduler.h>
 #include <kernel/kernel_init.h>
 #include <kernel/params.h>
+#include <kernel/boot_info.h>
 
 static bool in_breakpoint = false;
 bool currently_in_breakpoint = false;
@@ -130,6 +132,13 @@ bool in_atomic(void) {
 
 	// 2. Or is the IKD / panic handler currently active?
 	return irqs_disabled || currently_in_a_breakpoint();
+}
+
+boot_info_t kernel_boot_info;
+
+boot_info_t *arch_parse_boot_info(uint32_t magic, void *multiboot_info_ptr) {
+	if (!multiboot_parse(magic, multiboot_info_ptr, &kernel_boot_info)) return (boot_info_t *)0x0;
+	return &kernel_boot_info;
 }
 
 thread_t kernel_thread;

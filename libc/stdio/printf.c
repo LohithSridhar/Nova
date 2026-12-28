@@ -239,6 +239,28 @@ static int vkprintf(print_context_t* pc, const char* format, va_list args) {
 				break;
 			}
 
+			case 'u': {
+				format++;
+				unsigned int num = va_arg(args, unsigned int);
+				char str[20];
+				int temp = 0;
+				if (num == 0) {
+					if (!putc_context('0', pc)) return -1;
+					break;
+				}
+
+				int i = 0;
+				while (num > 0) {
+					str[i++] = (num % 10) + '0';
+					num /= 10;
+				}
+
+				while (i > 0) {
+					if (!putc_context(str[--i], pc)) return -1;
+				}
+				break;
+			}
+
 			case 'x': case 'X': {
 				char caps = *format;
 				format++;

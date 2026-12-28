@@ -317,6 +317,12 @@ line-count:
 	@find . -type f \( -name "*.ld" -o -name "Makefile" -o -name "*.s" -o -name "*.c" -o -name "*.h" -o -name \
 	"make.config" -name "*.cfg" \) -print0 | xargs -0 wc -l | tail -n 1
 
+sort-size:
+	$(info Dumping files by size from smallest to largest... (note: unicode and images counted too))
+	@find . -type d \( -name .git -o -name images \) -prune -o -type f \( -name "*.c" -o -name "*.h" -o -name \
+	"*.cpp" -o -name "*.ld" -o -name "*.cfg" -o -name "*.s" -o -name "*.config" -o -name "Makefile" \) -not -exec \
+	wc -l {} + | sort -n
+
 check-duplicates:
 	$(info Finding duplicate filenames...)
 	@find . -type f =printf '%f\t%p\n' | sort | uniq -d -w 100

@@ -100,8 +100,12 @@ higher_half_entry:
 	addl $KERNEL_VIRTUAL_BASE, %edi
 	pushl %edi
 	pushl %esi
+	call arch_parse_boot_info
+	addl $8, %esp # clean up the 2 args according to cdecl
 
-	# Transfer control to the main kernel.
+	# %eax now has our boot_info_t *!
+	pushl %eax
+	# Transfer control to the main kernel, with our boot info.
 	call kernel_main
 
 	# For now, this should never be called.
