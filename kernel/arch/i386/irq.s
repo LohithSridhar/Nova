@@ -1,33 +1,62 @@
 .section .text
 .extern irq_handler
+.extern irq_handler
+.extern isr_handler
 
-.altmacro
+# CPU Exceptions without an error code (we push a dummy one)
+.macro ISR_NOERR num
+.globl isr\num\()_handler
+isr\num\()_handler:
+	push $0
+	push $\num
+	jmp isr_common_stub
+.endm
+
+# CPU Exceptions with an error code
+.macro ISR_ERR num
+.globl isr\num\()_handler
+isr\num\()_handler:
+	push $\num
+	jmp isr_common_stub
+.endm
+
+# Hardware IRQs (remapped by the PIC to IDT 32...47)
 .macro IRQ_STUB num
 .globl irq\num\()_handler
 irq\num\()_handler:
-	pusha               # Save all general-purpose registers
 	push $\num          # Push the specific IRQ/Interrupt number as an argument
-	call irq_handler    # Call your C function
-	add $4, %esp        # Clean up the pushed argument from the stack
-
-	popa                # Restore registers
-	iret                # Return from interrupt
+	jmp irq_common_stub
 .endm
 
-# This is stupid.
-.macro GENERATE_STUB current_i
-	IRQ_STUB %current_i
-.endm
+ISR_NOERR 3
+ISR_ERR 14
 
-.set i, 0
-.rept 48 
-	GENERATE_STUB i
-	.set i, i + 1
-.endr
+IRQ_STUB 0
+IRQ_STUB 1
 
-.noaltmacro
+irq_common_stub:
+	pusha # Save all general purpose registers
+	mov 32(%esp), %eax # Grab the pushed IRQ number
+	push %eax # cdecl first argument
+	call irq_handler
+	add $4, %esp
+	popa # restore registers
+	add $4, %esp
+	iret
 
-# 3. True Default/Fallback Handler (For unexpected exceptions or unhandled vectors)
+isr_common_stub:
+	pusha # Save all general purpose registers
+	mov 36(%esp), %eax # Grab the pushed error code
+	push %eax # cdecl second argument
+	mov 36(%esp), %eax # Grab the interrupt number
+	push %eax # cdecl first argument
+	call isr_handler
+	add $8, %esp
+	popa # restore registers
+	add $8, %esp
+	iret
+
+# True Default/Fallback Handler (For unexpected exceptions or unhandled vectors)
 .globl irq_default_handler
 irq_default_handler:
 	# If a completely unmapped interrupt fires, we might not know the vector

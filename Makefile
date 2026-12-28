@@ -308,7 +308,7 @@ clean-iso:
 	$(info Deleting iso... (did you really need a target for this?))
 	@rm -rf $(ISONAME) sysroot sysroot\ 2
 
-clean: clean-build clean-libs clean-iso
+clean: clean-build clean-iso
 
 cycle: run clean-iso
 

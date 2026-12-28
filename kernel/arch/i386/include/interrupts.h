@@ -31,11 +31,9 @@ inline void halt(void) {
 	__asm__ volatile ("hlt");
 }
 
-void irq0_handler(void); // Handler for the timer interrupt.
-void irq1_handler(void); // Handler for the keyboard interrupt.
-void irq3_handler(void); // Handler for the breakpoint interrupt.
-void irq_default_handler(void); // Handler for any other interrupts.
+// TODO: Figure out if we're gonna remove this from the headers
 void pic_remap(int, int); // Function to remap the Hardware Interrupt Firmware (The PICs, obviously) using two offsets.
 void idt_init(void); // Initialise the IDT to be responsive to unmasked interrupts.
 
-// interrupts.h - The (also arch-specific) header file for interrupts.c made by the 32-bit-elf-x86, for the 32-bit-elf-x86.
+// interrupts.h - The (also arch-specific) header file for interrupts.c made by the 32-bit-elf-x86,
+// for the 32-bit-elf-x86.

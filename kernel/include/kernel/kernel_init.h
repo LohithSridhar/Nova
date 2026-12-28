@@ -2,12 +2,13 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <kernel/boot_info.h>
 
 /* kernel_init
  * PURPOSE - Initialises many basic kernel features
  * INPUT - NULL
  * OUTPUT - NULL */
-void kernel_init(void);
+void kernel_init(boot_info_t *);
 
 /* random_init
  * PURPOSE - Initialise (or, in some cases, reinitialise) the RNG

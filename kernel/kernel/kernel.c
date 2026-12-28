@@ -8,6 +8,8 @@
 #include <kernel/boot_info.h>
 #include <sys/osname.h>
 
+#include <kernel/paging.h>
+
 extern void thread_yield(void);
 
 int malloc_test(void) {
@@ -267,21 +269,23 @@ void temp_print_memory_map(const boot_info_t *info) {
 
 void kernel_main(boot_info_t *boot_info) {
 	// Standard initalisation and basic bootsplash here.
-	kernel_init();
+	kernel_init(boot_info);
 	printf("\e[90;40mWelcome to %s\n", OS_FULL_NAME);
 	printf("To enter debug mode, press [CTRL]+[OPT/ALT]+[ESC]\e[0m\n\n");
 
 	/* Primary kernel code here. */
-
-	if (boot_info == (boot_info_t *)0x0) abort("Boot Info unavailable.");
 	temp_print_memory_map(boot_info);
+
+	pmm_initialize(boot_info);
+	printf("Two frames allocated: %p, %p\n", pmm_allocate_frame(), pmm_allocate_frame());
+	printf("Two more frames allocated: %p, %p\n", pmm_allocate_frame(), pmm_allocate_frame());
+	
+	bool malloc_working = malloc_test();
+	printf(malloc_working ? "\e[91;40mHeap test failed.\e[0m\n" : "\e[92;40mHeap test successful!\e[0m\n");
 
 	bool thread_working = thread_test();
 	printf(thread_working ? "\e[91;40mThread test failed.\e[0m\n" : "\e[92;40mThread test successful!\e[0m\n");
 
-	bool malloc_working = malloc_test();
-	printf(malloc_working ? "\e[91;40mHeap test failed.\e[0m\n" : "\e[92;40mHeap test successful!\e[0m\n");
-	
 	printf("Moving on...\nWould you like to play a game? ");
 
 	char temp[100];

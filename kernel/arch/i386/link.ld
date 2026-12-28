@@ -15,6 +15,11 @@ SECTIONS
 	{
 		*(.multiboot)
 		*(.boot.text)
+	}
+
+	/* BSS has to go outside due to it being RW and boot being RX */
+	.boot.bss ALIGN(4K) (NOLOAD) :
+	{
 		*(.boot.bss)
 	}
 
@@ -26,7 +31,6 @@ SECTIONS
 
 	.text ALIGN(4K) : AT(ADDR(.text) - KERNEL_VIRTUAL_BASE)
 	{
-		*(.multiboot)
 		*(.text)
 	}
 

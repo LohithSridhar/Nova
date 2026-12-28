@@ -1,5 +1,15 @@
 #pragma once
 #include <stdint.h>
+#include <kernel/boot_info.h>
+
+void pmm_initialize(const boot_info_t *);
+uintptr_t pmm_allocate_frame();
+void pmm_free_frame(uint32_t);
+void arch_switch_page_directory(uintptr_t);
+void arch_flush_tlb_page(uintptr_t);
+void vmm_map_page(uintptr_t, uint32_t, uint8_t);
+void vmm_unmap_page(uintptr_t);
+void vmm_initialize();
 
 /* setup_page_directory
  * PURPOSE - sets up the page directory.

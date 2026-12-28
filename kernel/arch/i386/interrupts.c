@@ -61,7 +61,8 @@ struct idt_ptr idt_ptr;
 
 extern void irq0_handler(void);
 extern void irq1_handler(void);
-extern void irq3_handler(void);
+extern void isr3_handler(void);
+extern void isr14_handler(void);
 extern void irq_default_handler(void);
 extern void keyboard_interrupt(void);
 
@@ -79,6 +80,15 @@ void irq_handler(int irq_num) {
 		case 1:
 			keyboard_interrupt();
 			break;
+		default:
+			printf("UNKNOWN INTERRUPT (NUMBER 0x%X)", irq_num);
+			__stack_chk_fail();
+	}
+}
+
+void isr_handler(int irq_num, uint32_t error_code) {
+	// Software exceptions don't need PIC switches.
+	switch (irq_num) {
 		case 3:
 			if (in_a_breakpoint() && !currently_in_a_breakpoint()) {
 				create_thread(enter_neutrino, "neutrino", 0); // This will automatically put it as next-in-line for our scheduler
@@ -87,6 +97,13 @@ void irq_handler(int irq_num) {
 				__stack_chk_fail(); // SSP Calls the Debugger for some reason?
 			}
 			break;
+		case 14:
+			uint32_t cr2;
+			asm volatile("mov %%cr2, %0" : "=r"(cr2));
+			printf("\e[91m\nPAGE FAULT at 0x%08X (err=0x%X: %s, %s, %s)", cr2, error_code, (error_code & 0x1) ?
+			"protection" : "not-present", (error_code & 0x2) ? "write" : "read", (error_code & 0x4) ? "user" :
+			"kernel");
+			abort("Page Fault");
 		default:
 			printf("UNKNOWN INTERRUPT (NUMBER 0x%X)", irq_num);
 			__stack_chk_fail();
@@ -113,7 +130,8 @@ void idt_init(void) {
 	// Set IRQ0 (timer) and IRQ1 (keyboard) to their handlers
 	idt_set_gate(32, (uint32_t)irq0_handler, 0x08, 0x8E);
 	idt_set_gate(33, (uint32_t)irq1_handler, 0x08, 0x8E);
-	idt_set_gate(3, (uint32_t)irq3_handler, 0x08, 0x8E);
+	idt_set_gate(3, (uint32_t)isr3_handler, 0x08, 0x8E);
+	idt_set_gate(14, (uint32_t)isr14_handler, 0x08, 0x8E);
 
 	idt_load(&idt_ptr); // Assembly: lidt [idt_ptr]
 }

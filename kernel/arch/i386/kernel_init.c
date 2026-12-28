@@ -173,7 +173,7 @@ void init_kernel_thread(void) {
 	return;
 }
 
-void kernel_init(void) {
+void kernel_init(boot_info_t *boot_info) {
 	disable_interrupts();
 
 	set_kernel_stack();                          // Set esp to point to proper kernel stack
@@ -188,6 +188,9 @@ void kernel_init(void) {
 	outb(0xA1, 0xFF);                            // Slave PIC: mask all
 
 	console_initialize();
+	if (boot_info == (boot_info_t *)0x0) abort("Boot Info unavailable.");
+	pmm_initialize(boot_info);
+	vmm_initialize();
 	if (heap_initialize(8192) != 0) abort("Heap Init Failure");
 	timer_initialize(1000);
 	keyboard_initialize();

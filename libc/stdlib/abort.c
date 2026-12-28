@@ -10,7 +10,7 @@ __attribute__((__noreturn__))
 void abort(const char* cause) {
 #if defined(__is_libk)
 	// TODO: Add proper kernel panic.
-	printf("\e[31;40m%s: kernel: PANIC: abort()\n", OS_NAME);
+	printf("\n\e[31;40m%s: kernel: PANIC: abort()\n", OS_NAME);
 	printf("\e[1mCause: %s\n", cause);
 	printf("\e[30;101m%s\n", "FATAL ERROR");
 	printf("\e[0;31m%s\n", "Restart the machine to reset the system.");
