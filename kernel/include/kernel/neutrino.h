@@ -1,28 +1,28 @@
 #pragma once
 #include <stddef.h>
 
-/* print_registers
- * PURPOSE - Print all of the registers respective to the CPU architecture
- * INPUT - NULL
- * OUTPUT - NULL (the registers are printed) */
+/**
+ * @brief Prints all registers found in the CPU (irrespective of architecture).
+ */
 void print_registers(void);
 
-/* print_stack
- * PURPOSE - Print the memory region of the stack currently in use
- * INPUT - NULL
- * OUTPUT - NULL (stack is printed) */
+/**
+ * @brief Print the 'stack', as in the currently used memory region.
+ */
 void print_stack(void);
 
-/* print_memory
- * PURPOSE - Print a memory region specified by the arguments
- * INPUT - void *address (the memory address to print), size_t length (the amount of memory to print)
- * OUTPUT - NULL (the memory is printed) */
-void print_memory(void *, size_t);
+/**
+ * @brief Print a memory region as specified by the parameters.
+ *
+ * @param address The memory address to begin printing at.
+ * @param length The length of memory to print through.
+ */
+void print_memory(void *address, size_t length);
 
-/* enter_neutrino
- * PURPOSE - Enter Neutrino itself
- * INPUT - NULL
- * OUTPUT - NULL (Neutrino is entered) */
+/**
+ * @brief Enter Neutrino, the IKD.
+ */
 void enter_neutrino(void);
 
-// neutrino.h - The interface for Neutrino. More accurately, the interface between arch-specific and arch-agnostic Neutrino.
+// neutrino.h - The interface for Neutrino. More accurately, the interface between arch-specific and
+// arch-agnostic Neutrino, to be used as an abstraction in-between.

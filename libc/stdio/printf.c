@@ -8,9 +8,11 @@
 #include <stdint.h>
 #if defined(__is_libk)
 #include <drivers/console.h>
-// #include <arch/interrupts.h> // FIXME: Please add thread-safety functions instead of having to use asm instructions
 #endif
 typedef bool (*putchar_func_t)(char ch, void* ctx); // putchar function prototype
+
+/* TODO: currently, printf prints to the screen. While this is correct, we want printf to emulate
+ * fprintf, which prints to any stream necessary, instead of just writing to stdout/screen. */
 
 #if defined(__is_libk)
 static const console_color_t color_lookup[] = {

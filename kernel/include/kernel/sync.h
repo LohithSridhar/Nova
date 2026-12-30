@@ -3,34 +3,38 @@
 #include <stdatomic.h>
 #include <kernel/scheduler.h>
 
+/** @brief A binary semaphore designed to lock and unlock resources to make threads access them one-by-one. */
 typedef struct mutex {
-	atomic_int flag; // 0 = unlocked, and 1 = locked
-	thread_t *current_owner;
-	waiting_queue_t queue;
+	atomic_int flag; ///< The state of the mutex; 0 is unlocked and 1 is locked.
+	thread_t *current_owner; ///< The current thread owning the mutex.
+	waiting_queue_t queue; ///< The `waiting_queue_t` for the mutex.
 #ifdef __is_debug
-	struct mutex *debug_next;
+	struct mutex *debug_next; ///< The debug-only linked list of all mutexes.
 #endif
 } mutex_t;
 
-/* mutex_init
- * PURPOSE - initialize a given mutex & reset its values
- * INPUT - mutex_t *mutex
- * OUTPUT - NULL
- * NOTES - The mutex is also added to a linked list if __is_debug is enabled */
-void mutex_init(mutex_t *);
+/**
+ * @brief Initializes the given mutex and resets its values.
+ *
+ * @param mutex The mutex to be initialized.
+ */
+void mutex_init(mutex_t *mutex);
 
-/* mutex_lock
- * PURPOSE - tests a given mutex to see if it's free, then locks it.
- * INPUT - mutex_t *mutex
- * OUTPUT - NULL */
-void mutex_lock(mutex_t *);
+/**
+ * @brief Tests the given mutex and locks it if it's free (if it isn't, we block with reason BLOCK_SEMAPHORE).
+ *
+ * @param mutex The mutex to be tested.
+ */
+void mutex_lock(mutex_t *mutex);
 
-/* mutex_unlock
- * PURPOSE - unlocks a locked mutex (assuming the thread owns it)
- * INPUT - mutex_t *mutex
- * OUTPUT - NULL
- * EXCEPTIONS - If the current thread doesn't own the mutex, it shuts down (SIGKILL, as of now) */
-void mutex_unlock(mutex_t *);
+/**
+ * @brief Unlocks the given mutex and lets the next thread in the `waiting_queue_t` lock it.
+ *
+ * @param mutex The mutex to be unlocked.
+ *
+ * @warning If the thread unlocking isn't the one that locked the mutex, it aborts (using SIGKILL).
+ */
+void mutex_unlock(mutex_t *mutex);
 
 #ifdef __is_debug
 
@@ -38,12 +42,17 @@ void mutex_unlock(mutex_t *);
  * PURPOSE - checks the stability of all mutexes in a linked-list that's only available when debugging
  * INPUT - NULL
  * OUTPUT - bool mutexes_stable */
+
+/**
+ * @brief Checks the stability of all mutexes in the debug-only linked list.
+ *
+ * @return The stability of the mutexes; if they're stable it's true, else false.
+ */
 bool mutex_check(void);
 
-/* print_mutex
- * PURPOSE - prints all the mutexes in the debug-only linked list
- * INPUT - NULL
- * OUTPUT - NULL (mutexes printed to screen) */
+/**
+ * @brief Prints all the mutexes in the linked list.
+ */
 void print_mutex(void);
 #endif
 

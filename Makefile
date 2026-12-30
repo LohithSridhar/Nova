@@ -4,7 +4,7 @@ KEYBOARD?=ps2
 TIMER?=pit
 OS_SUBNAME?=Quark
 OSNAME?=Nova $(OS_SUBNAME)
-OSVERSION?=v0.1.9.4
+OSVERSION?=v0.1.9.5
 ISONAME?=Nova$(OS_SUBNAME).iso
 OSFULLNAME?=$(OSNAME) ($(OSVERSION))
 BOOTSPLASH?=false
@@ -144,6 +144,9 @@ all: nova.kernel $(BINARIES)
 
 # I'm pretty sure that this will change as I add more projects but whatever
 headers:
+	$(info Deleting the old system root directory...)
+# I don't trust this to not delete my root so I'm hardcoding it in
+	@rm -rf "sysroot/"
 	$(info Building system root directory...)
 	@mkdir -p "$(SYSROOT)"
 	@mkdir -p $(SYSROOT)$(INCLUDEDIR)
@@ -154,6 +157,10 @@ headers:
 	is to centralise our OS name in here.' > libc/include/sys/osname.h
 	@cp -R */include/. $(SYSROOT)$(INCLUDEDIR)/.
 	@cp -R kernel/$(ARCHDIR)/include/. $(SYSROOT)$(INCLUDEDIR)/arch/.
+
+# And this part is because my clangd WILL NOT SHUT UP unless given a symlink:
+	@rm -rf "$(SYSROOT)$(INCLUDEDIR)/arch"
+	@ln -s ../../../kernel/$(ARCHDIR)/include $(SYSROOT)$(INCLUDEDIR)/arch
 
 Done:
 	@echo
@@ -281,7 +288,7 @@ debug:
 	@(qemu-system-$(ARCH) -k en-us -s -S -cdrom $(ISONAME) 2>/dev/null &)
 	$(info Starting gdb...)
 	@(sleep 1 && gdb sysroot/boot/nova.kernel)
-	@$(MAKE) clean
+	@$(MAKE) clean-build
 
 quick-debug:
 	$(info Emulating on $(ARCH) QEMU with en-us keyboard on cdrom...)
@@ -306,7 +313,7 @@ clean-libs:
 
 clean-iso:
 	$(info Deleting iso... (did you really need a target for this?))
-	@rm -rf $(ISONAME) sysroot sysroot\ 2
+	@rm -rf $(ISONAME) sysroot\ 2
 
 clean: clean-build clean-iso
 
@@ -314,12 +321,13 @@ cycle: run clean-iso
 
 line-count:
 	$(info Finding line count across .c, .h, .config, Makefile, .ld, .s, .config, and .cfg...)
-	@find . -type f \( -name "*.ld" -o -name "Makefile" -o -name "*.s" -o -name "*.c" -o -name "*.h" -o -name \
-	"make.config" -name "*.cfg" \) -print0 | xargs -0 wc -l | tail -n 1
+	@find . -type d \( -name .git -o -name sysroot \) -prune -o -type f \( -name "*.c" -o -name "*.h" -o -name \
+	"*.cpp" -o -name "*.ld" -o -name "*.cfg" -o -name "*.s" -o -name "*.config" -o -name "Makefile" \) -print0 | \
+	xargs -0 wc -l | tail -n 1
 
 sort-size:
 	$(info Dumping files by size from smallest to largest... (note: unicode and images counted too))
-	@find . -type d \( -name .git -o -name images \) -prune -o -type f \( -name "*.c" -o -name "*.h" -o -name \
+	@find . -type d \( -name .git -o -name sysroot \) -prune -o -type f \( -name "*.c" -o -name "*.h" -o -name \
 	"*.cpp" -o -name "*.ld" -o -name "*.cfg" -o -name "*.s" -o -name "*.config" -o -name "Makefile" \) -not -exec \
 	wc -l {} + | sort -n
 

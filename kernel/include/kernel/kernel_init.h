@@ -1,43 +1,48 @@
 #pragma once
 
-#include <stdint.h>
 #include <stdbool.h>
 #include <kernel/boot_info.h>
 
-/* kernel_init
- * PURPOSE - Initialises many basic kernel features
- * INPUT - NULL
- * OUTPUT - NULL */
-void kernel_init(boot_info_t *);
+/**
+ * @brief Initializes many kernel features, namely the pager, scheduler, drivers, and heap.
+ *
+ * @note This can be considered bad code due to several jobs, and it is. But for now, it's the most compact option.
+ *
+ * @param boot_info The parsed booting information.
+ */
+void kernel_init(boot_info_t *boot_info);
 
-/* random_init
- * PURPOSE - Initialise (or, in some cases, reinitialise) the RNG
- * INPUT - NULL
- * OUTPUT - NULL */
+/**
+ * @brief Initialize the Random Number Generator (RNG).
+ */
 void random_init(void);
 
-/* breakpoint
- * PURPOSE - Halts all execution and starts Neutrino
- * INPUT - NULL
- * OUTPUT - NULL */
-void breakpoint(void);
+/**
+ * @brief Halt all execution and call `int 0x3`, which starts the debugger (Neutrino).
+ */
+ void breakpoint(void);
 
-/* set_in_breakpoint_true
- * PURPOSE - Self-explanatory (Neutrino auto-sets this to false when exiting)
- * INPUT - NULL
- * OUTPUT - NULL */
-void set_in_breakpoint_true(void);
+/**
+ * @brief Set the in-breakpoint value to true.
+ *
+ * @note I generally dislike this whole roundabout way, but if it works it works.
+ */
+ void set_in_breakpoint_true(void);
 
-/* in_a_breakpoint
- * PURPOSE - Checks if in a breakpoint
- * INPUT - NULL
- * OUTPUT - bool in_a_breakpoint */
+/**
+ * @brief Checks if we're beginning or in a breakpoint.
+ *
+ * @return Whether we're beginning or in a breakpoint.
+ */
 bool in_a_breakpoint(void);
 
-/* currently_in_a_breakpoint
- * PURPOSE - For some ungodly reason, we need two of these for different features (one for IKD init and one for the IKD)
- * INPUT - NULL
- * OUTPUT - bool currently_in_a_breakpoint */
+/**
+ * @brief Checks if we're in a breakpoint.
+ *
+ * @note For some ungodly reason, we need two of these to differentiate Neutrino's initialization and Neutrino itself.
+ *
+ * @return Whether we're in a breakpoint.
+ */
 bool currently_in_a_breakpoint(void);
 
 // kernel_init.h - A bit random in places, isn't it? That's because this handles a lot of general kernel features, mainly

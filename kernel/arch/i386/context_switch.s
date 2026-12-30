@@ -14,6 +14,14 @@ context_switch:
 	# Save current stack pointer to old context
 	movl %esp, (%eax)
 
+	# Read the current & next pgdirs (cr3 & the 3rd arg), compare, and switch if different
+	mov %cr3, %ebx
+	mov 32(%esp), %ecx # Arg 3, at 12 bytes from esp, has been pushed down by 5 words = 20 bytes.
+	cmp %ebx, %ecx
+	je .skip_cr3
+	mov %ecx, %cr3
+.skip_cr3:
+
 	# Switch stacks
 	movl %edx, %esp
 

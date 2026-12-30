@@ -2,96 +2,101 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* console_color_t
- * The ANSI Colour key, which is used for the 'console' tty driver. */
+/** @brief Standard 16-color ANSI palette indices used by the console TTY driver. */
 typedef enum {
-    CONSOLE_COLOR_BLACK = 0,
+    CONSOLE_COLOR_BLACK = 0, /**< Default/fallback background colour. */
     CONSOLE_COLOR_RED,
     CONSOLE_COLOR_GREEN,
     CONSOLE_COLOR_YELLOW,
     CONSOLE_COLOR_BLUE,
     CONSOLE_COLOR_MAGENTA,
     CONSOLE_COLOR_CYAN,
-    CONSOLE_COLOR_WHITE, // Other name: Light Grey
-    CONSOLE_COLOR_GRAY, // Other name: DARK Grey???
+    CONSOLE_COLOR_WHITE, /**< Other names: Light Grey */
+    CONSOLE_COLOR_GRAY, /**< Other names: DARK Grey, and BRIGHT BLACK??? */
     CONSOLE_COLOR_BRIGHT_RED,
     CONSOLE_COLOR_BRIGHT_GREEN,
     CONSOLE_COLOR_BRIGHT_YELLOW,
     CONSOLE_COLOR_BRIGHT_BLUE,
     CONSOLE_COLOR_BRIGHT_MAGENTA,
     CONSOLE_COLOR_BRIGHT_CYAN,
-    CONSOLE_COLOR_BRIGHT_WHITE = 15 // Used as a default/fallback
+    CONSOLE_COLOR_BRIGHT_WHITE = 15 /**< Default/fallback foreground colour. */
 } console_color_t;
 
-/* entry_color
- * PURPOSE - Take foreground and background colour inputs and unabstract to VGA standard.
- * INPUT - console_color_t fg_color (text colour), console_color_t bg_color (highlight color)
- * OUTPUT - uint8_t color (colour entry that can be put into screenbuffer) */
-uint8_t entry_color(console_color_t, console_color_t);
+/**
+ * @brief Converts a given foreground and background colour into one device-specific colour entry.
+ *
+ * @param fg_color The foreground colour (colour of text).
+ * @param bg_color The background colour (colour of highlight).
+ * @return Device-specific colour entry that can be outputted into the screenbuffer.
+ */
+uint8_t entry_color(console_color_t fg_color, console_color_t bg_color);
 
-/* console_entry
- * PURPOSE - Take colour from entry_color and character and convert into printable entry.
- * INPUT - uchar character (character to be printed), uint8_t color (text and highlight colour)
- * OUTPUT - uint16_t entry (2 byte entry ready to be put into screenbuffer) */
-uint16_t console_entry(unsigned char, uint8_t);
+/**
+ * @brief Combines a device-specific colour entry and an IBM CP437 character into a VGA-style character entry.
+ *
+ * @param character The IBM CP437 (A type of extended ASCII) character to be printed.
+ * @param color The colour entry (colour of text and highlight combined).
+ * @return VGA-style character entry that can be sent to the screen.
+ */
+uint16_t console_entry(unsigned char character, uint8_t color);
 
-/* console_initialize
- * PURPOSE - Blank out anything put onscreen, reset text colour, and initialize the mutex.
- * INPUT - NULL
- * OUTPUT - NULL (screenbuffer is blanked out)
- * NOTES - Only meant to be run at the creation of a console instance.
- * EXCEPTIONS - Undefined behaviour occurs (mainly deadlock) if run again afterwards. */
+/**
+ * @brief Clears the screen, resets the text and highlight colour to default, and initializes the console mutex.
+ *
+ * @pre Must only be called once, when creating a console instance.
+ * @warning Calling this function more than once causes undefined behaviour (primarily deadlock).
+ */
 void console_initialize(void);
 
-/* console_reset
- * PURPOSE - Blank out anything put onscreen and reset text colour.
- * INPUT - NULL
- * OUTPUT - NULL (screenbuffer is blanked out)
- * NOTES - Can be run again! */
+/**
+ * @brief Clears the screen and resets the text & highlight colour to default.
+ */
 void console_reset(void);
 
-/* console_putchar
- * PURPOSE - Print character at cursor and move cursor.
- * INPUT - char c (any ASCII/UTF-8 character)
- * OUTPUT - NULL (character is printed and cursor is moved) */
-void console_putchar(char);
+/**
+ * @brief Prints a character at the current cursor location and advances the cursor.
+ *
+ * @param c The character (from `IBM CP 437`, which is ASCII + extra symbols in the extra bit) to print.
+ */
+void console_putchar(char c);
 
-/* console_update_cursor_location
- * PURPOSE - Self-explanatory. Note that you can't set, only update.
- * INPUT - NULL
- * OUTPUT - NULL */
+/**
+ * @brief Updates the cursor on-screen to the internal cursor state in the VGA driver.
+ */
 void console_update_cursor_location(void);
 
-/* console_setcolor
- * PURPOSE - Change text colour to inputted colour.
- * INPUT - console_color_t fg_color (text colour), console_color_t bg_color (highlight color)
- * OUTPUT - NULL (text colour is changed) 
- * NOTES - yes, this IS very race-y, but it's meant to be simple with the 
- * thread-based separation being handled by the pconsoles. */
-void console_setcolor(console_color_t, console_color_t);
+/**
+ * @brief Changes the text colour to the inputted colours (not colour entry!)
+ *
+ * @note Yes, this _is_ very race-y, but it's meant to work with thread-based separation using pconsoles.
+ *
+ * @param fg_color Colour of the foreground (the text).
+ * @param bg_color Colour of the background (the highlight).
+ */
+void console_setcolor(console_color_t fg_color, console_color_t bg_color);
 
-/* console_getcolor
- * PURPOSE - Retrieve current text colour.
- * INPUT - NULL
- * OUTPUT - uint8_t text_color (exactly what it sounds like) */
+/**
+ * @brief Retrieves the current text colour.
+ *
+ * @return The colour entry the driver is currently printing text with.
+ */
 uint8_t console_getcolor(void);
 
-/* console_writestring
- * PURPOSE - Take inputted string and write to screenbuffer.
- * INPUT - const char* data (string to be written)
- * OUTPUT - NULL (string is written to screenbuffer) */
-void console_writestring(const char*);
+/**
+ * @brief Write the inputted string to the driver's `screen_buffer`.
+ *
+ * @param data The string to write to the screen.
+ */
+void console_writestring(const char* data);
 
-/* console_save_screen
- * PURPOSE - Save the state of the screen_buffer (even the unseen stuff) and any extra flags.
- * INPUT - NULL
- * OUTPUT - NULL (all the data is saved to the secondary copy) */
+/**
+ * @brief Saves the state of the current `screen_buffer` to a copy, including the unseen flags.
+ */
 void console_save_screen(void);
 
-/* console_load_screen
- * PURPOSE - Load the data and flags from the copy to the screen_buffer (yes, the unseen stuff).
- * INPUT - NULL
- * OUTPUT - NULL (all the data is loaded from the secondary copy) */
+/**
+ * @brief Loads the screen data and flags from the copy of the `screen_buffer` to the `screen_buffer`.
+ */
 void console_load_screen(void);
 
 // console.h - The primary API between libk/kernel and the screen, in the form of a VGA-STYLE text UI in the screen (see the TTY UI)

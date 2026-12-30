@@ -5,29 +5,39 @@
 #include <kernel/boot_info.h>
 #include <kernel/params.h>
 
-#define MULTIBOOT_BOOTLOADER_MAGIC 0x2BADB002 // GRUB puts this here to tell us 'multiboot wuz here'
-#define MULTIBOOT_INFO_MEM_MAP (1 << 6)
+#define MULTIBOOT_BOOTLOADER_MAGIC 0x2BADB002 /**< GRUB puts this in `%eax` to tell us 'multiboot wuz here'. */
+#define MULTIBOOT_INFO_MEM_MAP (1 << 6) /**< The flag bit that indicates `mmap_length` and `mmap_address` are valid. */
 
+/** @brief Multiboot information structure passed by GRUB at boot. */
 typedef struct {
-	uint32_t flags; // A bitmask of what fields are filled below
-	uint32_t mem_lower; // A legacy KB addr of RAM below 1 MB, capping at 4 GB w/o holes
-	uint32_t mem_upper; // A legacy KB addr of RAM above 1 MB, capping at 4 GB w/o holes
-	uint32_t boot_device; // BIOS Drive nr. & GRUB booting partition ID
-	uint32_t cmdline; // kernel command-line string we added in grub.cfg
-	uint32_t mods_count; // length of loaded grub modules (e.g. initrd)
-	uint32_t mods_address; // address of array of loaded grub module (e.g. initrd) links
-	uint32_t syms[4]; // ELF symbol table section info (use in Neutrino?)
-	uint32_t mmap_length; // The one we actually need - RAM Map array length
-	uint32_t mmap_address; // The one we actually need - RAM Map array length
+	uint32_t flags; /**< Bitmask indicating what fields below are valid. */
+	uint32_t mem_lower; /**< Legacy KB of lower memory (below 1 MB). */
+	uint32_t mem_upper; /**< Legacy KB of upper memory (above 1 MB, capped at 4 GB). */
+	uint32_t boot_device; /**< BIOS drive number & GRUB boot partition ID. */
+	uint32_t cmdline; /**< Physical address of the kernel command-line string from `grub.cfg` */
+	uint32_t mods_count; /**< Number of loaded GRUB modules (e.g. `initrd`). */
+	uint32_t mods_address; /**< Physical address of the loaded GRUB module array. */
+	uint32_t syms[4]; /**< ELF symbol table section info (use in Neutrino?). */
+	uint32_t mmap_length; /**< Total byte length of the BIOS/GRUB memory map buffer. */
+	uint32_t mmap_address; /**< Physical base address of the memory map entry array. */
 } __attribute__((packed)) multiboot_info_t;
 
+/** @brief Single memory region entry inside the Multiboot memory map. */
 typedef struct {
-	uint32_t size; // of RAM map partition
-	uint64_t address; // of RAM map partition (physical)
-	uint64_t length; // of RAM map partition (physical)
-	uint32_t type; // of RAM map partition (yes I did it for the bit)
+	uint32_t size; /**< Size of the entry (excluding this 4-byte `size` field itself) in bytes */
+	uint64_t address; /**< Physical base address of the RAM map partition. */
+	uint64_t length; /**< Byte length of the RAM map partition. */
+	uint32_t type; /**< Type of the RAM map partition (`1` = usable, which is the most important part). */
 } __attribute__((packed)) multiboot_mmap_entry_t;
 
+/**
+ * @brief Parse the Multiboot memory map from GRUB into a kernel `boot_info_t` struct.
+ *
+ * @param magic Bootloader magic value passed in `%eax` (must match the `MULTIBOOT_BOOTLOADER_MAGIC` value)
+ * @param multiboot_info_ptr Pointer to the `multiboot_info_t` struct passed by GRUB.
+ * @param output Pointer to the destination `boot_info_t` struct to populate with this memory.
+ * @return `true` if the magic value and memory map were valid and parsed; `false` otherwise.
+ */
 static inline bool multiboot_parse(uint32_t magic, void *multiboot_info_ptr, boot_info_t *output) {
 	if (magic != MULTIBOOT_BOOTLOADER_MAGIC || !multiboot_info_ptr || !output) return false;
 
@@ -53,3 +63,5 @@ static inline bool multiboot_parse(uint32_t magic, void *multiboot_info_ptr, boo
 
 	return true;
 }
+
+// multiboot.h - The header whose job it is to figure out how to read GRUB's post-multiboot response.

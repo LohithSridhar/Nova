@@ -1,46 +1,44 @@
 #pragma once
 #include <stdbool.h>
 
-/* console_change_leftright_position
- * PURPOSE - Change the left and right position of the cursor
- * INPUT - int amount (If negative, to the left, if positive, to the right)
- * OUTPUT - NULL (cursor position is changed) */
-void console_change_leftright_position(int);
+/**
+ * @brief Change the left and right position of the cursor in a line.
+ *
+ * @param amount The amount to shift to apply to the cursor.
+ */
+void console_change_leftright_position(int amount);
 
-/* console_backspace_squish
- * PURPOSE - Squish the excess lines to the right of a backspace to the left
- * INPUT - int amount (Amount of characters to squish by)
- * OUTPUT - NULL (text is squished) */
-void console_backspace_squish(int);
+/**
+ * @brief "Squish" or shift the excess lines to the right of a backspace leftwards.
+ *
+ * @param amount The amount of characters to squish by.
+ */
+void console_backspace_squish(int amount);
 
-/* console_scroll_down
- * PURPOSE - Scroll the window into the screen_buffer down
- * INPUT - NULL
- * OUTPUT - NULL (screen_buffer window scrolls down by one) */
+/**
+ * @brief Scroll the visible 'window' into the `screen_buffer` downwards.
+ */
 void console_scroll_down(void);
 
-/* console_scroll_up
- * PURPOSE - Scroll the window into the screen_buffer up
- * INPUT - NULL
- * OUTPUT - NULL (screen_buffer window scrolls up by one) */
+/**
+ * @brief Scroll the visible 'window' into the `screen_buffer` upwards.
+ */
 void console_scroll_up(void);
 
-/* console_scroll_start
- * PURPOSE - Scroll the window into the screen_buffer up to the start
- * INPUT - NULL
- * OUTPUT - NULL (screen_buffer window scrolls down all the way up) */
+/**
+ * @brief Scroll the visible 'window' into the `screen_buffer` up to the top (or `start`).
+ */
 void console_scroll_start(void);
 
-/* console_scroll_end
- * PURPOSE - Checks if you're at the end.
- * INPUT - NULL
- * OUTPUT - bool at_end (self-explanatory) */
+/**
+ * @brief Checks if the visible 'window' into the `screen_buffer` is at the bottom (or `end`).
+ */
 bool console_at_end(void);
 
-/* console_scroll_end
- * PURPOSE - Scroll the window into the screen_buffer down to the end
- * INPUT - NULL
- * OUTPUT - NULL (screen_buffer window scrolls down all the way down) */
+/**
+ * @brief Scroll the visible 'window' into the `screen_buffer` down to the bottom (or `end`).
+ */
 void console_scroll_end(void);
 
-// cursor.h - The dual-driver file working between the keyboard and text console to control the screen's cursor using the arrow keys.
+// cursor.h - The dual-driver file working between the keyboard and text console to control the
+// screen's cursor using the arrow keys.

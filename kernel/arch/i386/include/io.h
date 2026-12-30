@@ -1,7 +1,19 @@
 #pragma once
 #include <stdint.h>
 
-void outb(uint16_t, uint8_t); // Write outwards to a port (the first is the port to write to, the second is the data)
-uint8_t inb(uint16_t); // Read inwards from a port (The only arg is the port to read, and the return is the data.)
+/**
+ * @brief Writes outwards to a port.
+ * @param port The port to write to.
+ * @param value The value to write.
+ */
+void outb(uint16_t port, uint8_t value);
 
-// io.h - io.c's respective header file, made only for 32-bit-elf-x86 files with specific setups.
+
+/**
+ * @brief Reads data given by a port.
+ * @param port The port to read from.
+ * @return The value read from the port.
+ */
+uint8_t inb(uint16_t port);
+
+// io.h - io.c's respective header file, made to abstract away those annoying arch-specific asm commands.

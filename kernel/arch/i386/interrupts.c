@@ -91,19 +91,21 @@ void isr_handler(int irq_num, uint32_t error_code) {
 	switch (irq_num) {
 		case 3:
 			if (in_a_breakpoint() && !currently_in_a_breakpoint()) {
-				create_thread(enter_neutrino, "neutrino", 0); // This will automatically put it as next-in-line for our scheduler
+				create_kernel_thread(enter_neutrino, "neutrino", 0); // This will automatically put it as
+				// next-in-line for our scheduler due to a little hack in the scheduler
 			} else {
 				printf("UNHANDLED EXCEPTION/INTERRUPT: 0x%X\n", irq_num);
 				__stack_chk_fail(); // SSP Calls the Debugger for some reason?
 			}
 			break;
-		case 14:
+		case 14: {
 			uint32_t cr2;
 			asm volatile("mov %%cr2, %0" : "=r"(cr2));
 			printf("\e[91m\nPAGE FAULT at 0x%08X (err=0x%X: %s, %s, %s)", cr2, error_code, (error_code & 0x1) ?
 			"protection" : "not-present", (error_code & 0x2) ? "write" : "read", (error_code & 0x4) ? "user" :
 			"kernel");
 			abort("Page Fault");
+		}
 		default:
 			printf("UNKNOWN INTERRUPT (NUMBER 0x%X)", irq_num);
 			__stack_chk_fail();

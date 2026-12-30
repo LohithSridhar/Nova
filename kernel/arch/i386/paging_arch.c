@@ -15,11 +15,11 @@ static inline void write_cr0(uint32_t cr0) {
 	asm volatile("mov %0, %%cr0" :: "r"(cr0) : "memory");
 }
 
-void arch_switch_page_directory(uintptr_t page_directory_address) {
-	asm volatile("mov %0, %%cr3" :: "r"(page_directory_address) : "memory");
+void switch_pgdir(uintptr_t pgdir_address) {
+	asm volatile("mov %0, %%cr3" :: "r"(pgdir_address) : "memory");
 }
 
-void arch_flush_tlb_page(uintptr_t virtual_address) {
+void flush_tlb_page(void *virtual_address) {
 	asm volatile("invlpg (%0)" :: "r"(virtual_address) : "memory");
 }
 

@@ -7,6 +7,7 @@
 #include <arch/interrupts.h>
 #include <kernel/scheduler.h>
 #include <kernel/kernel_init.h>
+#include <kernel/paging.h>
 
 static bool scheduler_initialized = false;
 static int scheduler_paused = 0;
@@ -20,7 +21,7 @@ int ticks_per_thread = 0; // If this is zero remember to initialise
 static int thread_id_counter = 1;
 
 __attribute__((no_stack_protector))
-extern void context_switch(struct context **old, struct context *new);
+extern void context_switch(struct context **old, struct context *new, uintptr_t pgdir_new);
 
 __attribute__((no_stack_protector))
 void scheduler_tick(void) {
@@ -35,12 +36,14 @@ void scheduler_tick(void) {
 	
 	thread_t *prev = current_thread;
 	if (prev->state == THREAD_RUNNING) {
-		prev->state = THREAD_READY; // This should only happen if an interrupt triggered this; yields automatically edit the state.
+		prev->state = THREAD_READY; // This should only happen if an interrupt triggered this;
+		// yields automatically edit the state.
 	}
 
 	// TODO: This is O(n). We can make a queue system which is better instead later.
 	for (thread_t *t = thread_list_head; t != NULL; t = t->next) {
-		if ((t->state == THREAD_BLOCKED || t->state == THREAD_DEAD) && t->block_reason == BLOCK_SLEEP && t->wakeup_tick != UINT64_MAX && get_ticks() >= t->wakeup_tick) {
+		if ((t->state == THREAD_BLOCKED || t->state == THREAD_DEAD) && t->block_reason == BLOCK_SLEEP &&
+			t->wakeup_tick != UINT64_MAX && get_ticks() >= t->wakeup_tick) {
 			t->state = t->state == THREAD_DEAD ? THREAD_DEAD : THREAD_READY;
 			t->block_reason = BLOCK_NONE;
 		}
@@ -64,7 +67,8 @@ void scheduler_tick(void) {
 	
 	current_thread = next;
 	current_thread->state = THREAD_RUNNING;
-	if (current_thread != prev) context_switch(&prev->context, current_thread->context);
+	if (current_thread != prev) context_switch(&prev->context, current_thread->context,
+											   current_thread->pgdir_physical);
 	
 	return;
 }
@@ -108,6 +112,9 @@ static void reaper_func(void) {
 				}
 				if (reaped_thread == thread_before_skipper) thread_before_skipper = NULL;
 				free(reaped_thread->stackbase);
+				if (reaped_thread->pgdir_physical && reaped_thread->pgdir_physical != vmm_get_kernel_pgdir()) {
+					vmm_destroy_address_space(reaped_thread->pgdir_physical);
+				}
 				if (reaped_thread == thread_list_head) {
 					thread_list_head = reaped_thread->next;
 					if (thread_list_tail == reaped_thread) thread_list_tail = NULL;
@@ -170,7 +177,7 @@ void add_thread(thread_t *thread) {
 	return;
 }
 
-thread_t *create_thread(void (*function)(void), const char *name, uint32_t priority) {
+thread_t *create_thread(void (*function)(void), const char *name, uint32_t priority, uintptr_t pgdir_physical) {
 	if (!(scheduler_initialized || function == idle_func || function == reaper_func)) return NULL;
 	uint32_t flags = read_flags();
 	disable_interrupts();
@@ -217,6 +224,8 @@ thread_t *create_thread(void (*function)(void), const char *name, uint32_t prior
 	thread->join_queue.queue_tail = NULL;
 	thread->join_queue_len = 0;
 	thread->waiting_for = NULL;
+
+	thread->pgdir_physical = pgdir_physical;
 	
 	if (function == enter_neutrino) {
 		add_thread_skipqueue(thread);
@@ -225,6 +234,15 @@ thread_t *create_thread(void (*function)(void), const char *name, uint32_t prior
 	else add_thread(thread);
 	write_flags(flags);
 	return thread;
+}
+
+thread_t *create_kernel_thread(void (*function)(void), const char *name, uint32_t priority) {
+	return create_thread(function, name, priority, vmm_get_kernel_pgdir());
+}
+
+thread_t *create_isolated_thread(void (*function)(void), const char *name, uint32_t priority) {
+	uintptr_t new_pgdir = vmm_create_address_space();
+	return create_thread(function, name, priority, new_pgdir);
 }
 
 void destroy_thread(thread_t *thread) {
@@ -252,8 +270,8 @@ void scheduler_initialize(int _ticks_per_thread, thread_t *initial_thread) {
 		thread_list_tail = initial_thread;
 	}
 
-	idle_thread = create_thread(idle_func, "idle", 34);
-	reaper_thread = create_thread(reaper_func, "reaper", 0);
+	idle_thread = create_kernel_thread(idle_func, "idle", 34);
+	reaper_thread = create_kernel_thread(reaper_func, "reaper", 0);
 
 	if (!idle_thread) abort("Idle thread initialization failed");
 	if (!reaper_thread) abort("Reaper thread initialization failed");

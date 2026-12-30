@@ -3,7 +3,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
-#include <stdio.h>
 #include <sys/osname.h>
 #include <drivers/console.h>
 #include <drivers/keyboard.h>
@@ -170,6 +169,8 @@ void init_kernel_thread(void) {
 	kernel_thread.join_queue.queue_tail = NULL;
 	kernel_thread.join_queue_len = 0;
 	kernel_thread.waiting_for = NULL;
+
+	kernel_thread.pgdir_physical = vmm_get_kernel_pgdir();
 	return;
 }
 
@@ -194,7 +195,6 @@ void kernel_init(boot_info_t *boot_info) {
 	if (heap_initialize(8192) != 0) abort("Heap Init Failure");
 	timer_initialize(1000);
 	keyboard_initialize();
-	// paging_initialize(); Not for now.
 	init_kernel_thread();
 	scheduler_initialize(1, &kernel_thread);
 	enable_interrupts();
@@ -209,4 +209,5 @@ void kernel_exit(void) {
 	return;
 }
 
-// kernel_init.c - While it's called kernel_init, it (currently) covers everything from random numbers to initializing the kernel.
+// kernel_init.c - While it's called kernel_init, it (currently) covers everything from random numbers to
+// starting the scheduler to initializing the kernel.

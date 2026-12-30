@@ -18,11 +18,11 @@
 # reserve room for all the boot_page tables/directories
 .section .boot.bss, "aw", @nobits
 .align 4096
-boot_page_directory:
+boot_pgdir:
 	.skip 4096
-boot_page_table_1:
+boot_pgtbl_1:
 	.skip 4096
-boot_page_table_2:
+boot_pgtbl_2:
 	.skip 4096
 
 # Reserve a stack for the initial thread.
@@ -41,7 +41,7 @@ _start:
 	movl %ebx, %edi # save the multiboot info's pointer
 
 	# map the first 8 MiB (2048 frames of 4 KiB) into the tables
-	movl $boot_page_table_1, %edx
+	movl $boot_pgtbl_1, %edx
 	movl $0x00000003, %eax # physical start at 0x0, Currently Present, RW, Supervisor Perms
 	movl $2048, %ecx # Amount of frames in one of the tables
 1:
@@ -51,25 +51,25 @@ _start:
 	loop 1b
 
 	# PD Entry 0 & 1 are an identity map for lower half (0x00000000...0x007FFFFF)
-	movl $boot_page_table_1, %eax
+	movl $boot_pgtbl_1, %eax
 	orl $0x3, %eax
-	movl %eax, boot_page_directory
+	movl %eax, boot_pgdir
 
-	movl $boot_page_table_2, %eax
+	movl $boot_pgtbl_2, %eax
 	orl $0x3, %eax
-	movl %eax, boot_page_directory + 4
+	movl %eax, boot_pgdir + 4
 
 	# PD Entry 768 & 769 are for the higher half (0xC0000000...0xC07FFFFF)
-	movl $boot_page_table_1, %eax
+	movl $boot_pgtbl_1, %eax
 	orl $0x3, %eax
-	movl %eax, boot_page_directory + 768 * 4
+	movl %eax, boot_pgdir + 768 * 4
 
-	movl $boot_page_table_2, %eax
+	movl $boot_pgtbl_2, %eax
 	orl $0x3, %eax
-	movl %eax, boot_page_directory + 769 * 4
+	movl %eax, boot_pgdir + 769 * 4
 	
 	# Load CR3 and enable paging (le gulp...) (yes we're bypassing paging init for now)
-	movl $boot_page_directory, %ecx
+	movl $boot_pgdir, %ecx
 	movl %ecx, %cr3
 
 	movl %cr0, %ecx
@@ -87,8 +87,8 @@ _start:
 higher_half_entry:
 	# Obliterate the lower half identity map
 	# (We don't need it and we're not touching it till userspace)
-	movl $0, boot_page_directory + KERNEL_VIRTUAL_BASE
-	movl $0, boot_page_directory + KERNEL_VIRTUAL_BASE + 4
+	movl $0, boot_pgdir + KERNEL_VIRTUAL_BASE
+	movl $0, boot_pgdir + KERNEL_VIRTUAL_BASE + 4
 	movl %cr3, %ecx
 	movl %ecx, %cr3
 

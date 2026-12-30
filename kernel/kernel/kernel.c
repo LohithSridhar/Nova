@@ -1,3 +1,5 @@
+#include "kernel/paging.h"
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,8 +9,6 @@
 #include <kernel/sync.h>
 #include <kernel/boot_info.h>
 #include <sys/osname.h>
-
-#include <kernel/paging.h>
 
 extern void thread_yield(void);
 
@@ -157,13 +157,13 @@ int thread_test(void) {
 	thread2_counter = 0;
 	thread3_counter = 0;
 
-	thread_t *t1 = create_thread(thread_test_1, "basic_test_1", 18);
-	thread_t *t2 = create_thread(thread_test_2, "basic_test_2", 18);
-	thread_t *t3 = create_thread(thread_test_3, "basic_test_3", 18);
+	thread_t *t1 = create_kernel_thread(thread_test_1, "basic_test_1", 18);
+	thread_t *t2 = create_kernel_thread(thread_test_2, "basic_test_2", 18);
+	thread_t *t3 = create_kernel_thread(thread_test_3, "basic_test_3", 18);
 
-	thread_t *h1 = create_thread(thread_test_hog, "thread_hog_1", 18);
-	thread_t *h2 = create_thread(thread_test_hog, "thread_hog_2", 18);
-	thread_t *h3 = create_thread(thread_test_hog, "thread_hog_3", 18);
+	thread_t *h1 = create_kernel_thread(thread_test_hog, "thread_hog_1", 18);
+	thread_t *h2 = create_kernel_thread(thread_test_hog, "thread_hog_2", 18);
+	thread_t *h3 = create_kernel_thread(thread_test_hog, "thread_hog_3", 18);
 
 	if (!t1 || !t2 || !t3 || !h1 || !h2 || !h3) {
 		printf("Failed to create threads!\n");
@@ -205,7 +205,7 @@ int thread_test(void) {
 
 	for (int i = 0; i < num_workers; i++) {
 		snprintf(worker_name, sizeof(worker_name), "mutex_worker_%d", i);
-		workers[i] = create_thread(mutex_test_worker, worker_name, 18);
+		workers[i] = create_kernel_thread(mutex_test_worker, worker_name, 18);
 		if (!workers[i]) {
 			printf("Failed to create threads!\n");
 			return 1;
@@ -229,9 +229,9 @@ int thread_test(void) {
 		return 1;
 	}
 
-	t1 = create_thread(sleep_test_A, "sleep_test_A", 18);
-	t2 = create_thread(sleep_test_B, "sleep_test_B", 18);
-	t3 = create_thread(sleep_test_C, "sleep_test_C", 18);
+	t1 = create_kernel_thread(sleep_test_A, "sleep_test_A", 18);
+	t2 = create_kernel_thread(sleep_test_B, "sleep_test_B", 18);
+	t3 = create_kernel_thread(sleep_test_C, "sleep_test_C", 18);
 
 	thread_join(t1);
 	thread_join(t2);
@@ -240,8 +240,51 @@ int thread_test(void) {
 	return 0;
 }
 
-uint32_t grub_magic;
-void *grub_multiboot_info; // TODO: wait, what type is this?
+volatile bool isolation_test_ready = false;
+bool isolation_test_passed = true;
+
+void isolation_test_A(void) {
+	while (!isolation_test_ready) {}
+
+	vmm_map_page((void *)0x00400000, pmm_allocate_frame(), PAGE_PRESENT | PAGE_READWRITE);
+	volatile uint32_t *shared_value = (uint32_t *)0x00400000;
+	*shared_value = 0xAAAAAAAA;
+	for (int i = 0; i < 3; i++) {
+		printf("The shared value is: %X, at address %p\n", *shared_value, shared_value);
+		if (*shared_value != 0xAAAAAAAA) isolation_test_passed = false;
+		thread_yield();
+	}
+
+	return;
+}
+
+void isolation_test_B(void) {
+	while (!isolation_test_ready) {}
+
+	vmm_map_page((void *)0x00400000, pmm_allocate_frame(), PAGE_PRESENT | PAGE_READWRITE);
+	volatile uint32_t *shared_value = (uint32_t *)0x00400000;
+	*shared_value = 0xBBBBBBBB;
+	for (int i = 0; i < 3; i++) {
+		printf("The shared value is: %X, at address %p\n", *shared_value, shared_value);
+		if (*shared_value != 0xBBBBBBBB) isolation_test_passed = false;
+		thread_yield();
+	}
+
+	return;
+}
+
+bool isolation_test(void) {
+	printf("Isolation test: You should see two threads writing to the same memory thrice.\n");
+	thread_t *thread_A = create_isolated_thread(isolation_test_A, "Isolated_A", 18);
+	thread_t *thread_B = create_isolated_thread(isolation_test_B, "Isolated_B", 18);
+
+	isolation_test_ready = true;
+
+	thread_join(thread_A);
+	thread_join(thread_B);
+
+	return isolation_test_passed;
+}
 
 static const char *temp_memory_type_string_converter(mem_region_type_t type) {
 	switch (type) {
@@ -274,17 +317,15 @@ void kernel_main(boot_info_t *boot_info) {
 	printf("To enter debug mode, press [CTRL]+[OPT/ALT]+[ESC]\e[0m\n\n");
 
 	/* Primary kernel code here. */
-	temp_print_memory_map(boot_info);
-
-	pmm_initialize(boot_info);
-	printf("Two frames allocated: %p, %p\n", pmm_allocate_frame(), pmm_allocate_frame());
-	printf("Two more frames allocated: %p, %p\n", pmm_allocate_frame(), pmm_allocate_frame());
 	
 	bool malloc_working = malloc_test();
 	printf(malloc_working ? "\e[91;40mHeap test failed.\e[0m\n" : "\e[92;40mHeap test successful!\e[0m\n");
-
+	
 	bool thread_working = thread_test();
 	printf(thread_working ? "\e[91;40mThread test failed.\e[0m\n" : "\e[92;40mThread test successful!\e[0m\n");
+	
+	bool isolation_working = !isolation_test();
+	printf(isolation_working ? "\e[91;40mIsolation test failed.\e[0m\n" : "\e[92;40mIsolation test successful!\e[0m\n");
 
 	printf("Moving on...\nWould you like to play a game? ");
 
