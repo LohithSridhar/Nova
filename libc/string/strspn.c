@@ -2,7 +2,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 
-int strspn(const char *astr, const char *bstr) {
+size_t strspn(const char *astr, const char *bstr) {
 	size_t astr_len = strlen(astr) - 1;
 	size_t bstr_len = strlen(bstr);
 	bool found = false;

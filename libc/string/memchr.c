@@ -4,7 +4,7 @@
 void *memchr(const void *ptr, int value, size_t size) {
 	unsigned char *strptr = (unsigned char *) ptr;
 	for (size_t i = 0; i < size; i++) {
-		if (strptr[i] == value) return (void *) (ptr + i);
+		if (strptr[i] == (unsigned char)value) return (void *) (ptr + i);
 	}
 
 	return NULL;

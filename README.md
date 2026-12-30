@@ -1,6 +1,6 @@
-# Nova Muon (v0.1.9.4)
+# Nova Quark (v0.1.9.5)
 
-_A hobby operating system for x86, featuring plug-and-play drivers, a preemptive priority-based scheduler, and a comprehensive kernel to test it. Made for educational use by me, Lohith._
+_A hobby operating system for x86, featuring plug-and-play drivers, a preemptive priority-based scheduler, isolated virtual address spaces, and a comprehensive kernel to test it. Made for educational use by me, Lohith._
 
 ---
 
@@ -17,13 +17,15 @@ _A hobby operating system for x86, featuring plug-and-play drivers, a preemptive
 ## Features
 
 - Heap memory management (`malloc`, `free`, `calloc`, and `realloc`)
-- Breakpoint interrupts
+- Breakpoint interrupts & IRQ/ISR exception handling
 - Kernel text scrolling & IKD (Internal Kernel Debugger)
-- Bootsplashes with GNU GRUB 2.12
+- Bootsplashes with GNU GRUB 2.12 alongside multiboot memory map parsing
 - Agnostic Kernel & Switchable Drivers
-- TTY & Keyboard Driver with ANSI & Scrolling support
-- Preemptive & Cooperative Scheduling
-- Scheduling primitives
+- Console & Keyboard Driver with ANSI & Scrolling support
+- Preemptive & Cooperative Scheduling with per-task `CR3` address space isolation
+- Scheduling primitives (mutexes, `thread_sleep()`, `thread_join()`, and thread wrappers)
+- A higher-half kernel with dynamic paging, a bitmap-based PMM, and a VMM
+- Full Doxygen-style documentation across all kernel and `libc`/`libk` headers
 
 ---
 
@@ -41,6 +43,10 @@ _A hobby operating system for x86, featuring plug-and-play drivers, a preemptive
 - GCC cross-compiler (`i686-elf-gcc`)
 - GNU cross-binutils (`i686-elf-binutils`)
 - GNU Make
+
+**Unfortunately, the build system only currently works in MacOS ¯\\\_(ツ)_/¯**
+
+ I'll fix it soon, but until then Windows & Linux have to rely on Github Releases! Sorry!
 
 **Building**
 
@@ -74,9 +80,9 @@ Remember to clean after running the program if making changes, as `make iso` ass
 - [x] Multithreading
 - [x] Best-Fit Memory Management
 - [x] Mutexes
-- [ ] New Name (again) (Quark)
-- [ ] Higher Half Kernel
-- [ ] Dynamic Paging
+- [x] New Name (again) (Quark)
+- [x] Higher Half Kernel
+- [x] Dynamic Paging
 - [ ] Disk Driver & initrd
 - [ ] SMP & Multicoring
 - [ ] Thread Prioritization

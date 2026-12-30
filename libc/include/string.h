@@ -3,147 +3,228 @@
 #include <sys/cdefs.h>
 #include <stddef.h>
 
-/* memcmp
- * PURPOSE - check if chunk a's value is smaller, equal, or larger than chunk b's value.
- * INPUT - const void *aptr (chunk a pointer), const void *bptr (chunk b pointer), size_t size (size)
- * OUTPUT - int result (-1 if chunk a is smaller, 1 if chunk a is larger, 0 if both are equal) */
-int memcmp(const void*, const void*, size_t);
+/**
+ * @brief Compares two blocks of memory and returns -1 if `aptr` is smaller, 1 if it's larger, & 0 if they're equal.
+ *
+ * @param aptr The pointer to the first block of memory.
+ * @param bptr The pointer to the second block of memory.
+ * @param size Number of bytes to compare through.
+ * @return The result of the comparison (see the brief).
+ */
+int memcmp(const void *aptr, const void *bptr, size_t size);
 
-/* memcpy
- * PURPOSE - move a chunk of data size big from srcptr to dstptr (faster but more unstable)
- * INPUT - void *dstptr (destination pointer), void *srcptr (source pointer), size_t size (size of moved chunk)
- * OUTPUT - void *dstptr (start of destination memory chunk)
- * EXCEPTION - if the dst chunk and src chunk overlap, memcpy is unpredictable and can cause major crashes.
- *             in that case, use memmove, which is slightly slower but doesn't crash. */
-void *memcpy(void *__restrict, const void *__restrict, size_t);
+/**
+ * @brief Copies a block of memory from source to destination. Quick, but possibly unsafe.
+ *
+ * @param dstptr Pointer to destination memory buffer.
+ * @param srcptr Pointer to source memory buffer.
+ * @param size Number of bytes to copy.
+ * @return Pointer to where `dstptr` points.
+ * @warning Buffers must not overlap, as undefined behaviour occurs if so. Use `memmove()` if they might.
+ */
+void *memcpy(void *__restrict dstptr, const void *__restrict srcptr, size_t size);
 
-/* memccpy
- * PURPOSE - move a chunk of data size big from srcptr to dstptr, unless the char character is detected, in which case it stops early
- * INPUT - void *dstptr (destination pointer), void *srcptr (source pointer), int character, size_t size (size of moved chunk)
- * OUTPUT - void *dstptr_end (end of destination memory chunk)
- * EXCEPTION - if the dst chunk and src chunk overlap, memccpy is unpredictable and can cause major crashes.
- *             in that case, what on earth are you doing? */
-void *memccpy(void *__restrict, const void *__restrict, int, size_t);
+/**
+ * @brief Move a block of data from `srcptr` to `dstptr` sequentially and halts if the given `character` is found.
+ *
+ * @param dstptr Pointer to destination memory buffer.
+ * @param srcptr Pointer to source memory buffer.
+ * @param character The character to halt at if found.
+ * @param size Number of bytes to copy.
+ * @return Pointer to the byte immediately after `character`'s appearance in `dstptr`, or `NULL` otherwise.
+ * @warning Buffers must not overlap, as undefined behaviour occurs if so. Use `memchr()` + `memmove()` if they might.
+ */
+void *memccpy(void *__restrict dstptr, const void *__restrict srcptr, int character, size_t size);
 
-/* memmove
- * PURPOSE - move a chunk of data size big from srcptr to dstptr (safer but slower)
- * INPUT - void *dstptr (destination pointer), void *srcptr (source pointer), size_t size (size of moved chunk)
- * OUTPUT - void *dstptr (start of destination memory chunk) */
-void *memmove(void*, const void*, size_t);
+/**
+ * @brief Copies a block of memory from source to destination. Safe, but slower.
+ *
+ * @param dstptr Pointer to destination memory buffer.
+ * @param srcptr Pointer to source memory buffer.
+ * @param size Number of bytes to copy.
+ * @return Pointer to where `dstptr` points.
+ * @note This is slower than memcpy, but can handle overlapping buffers.
+ */
+void *memmove(void* dstptr, const void* srcptr, size_t size);
 
-/* memset
- * PURPOSE - sets a chunk of memory to a value
- * INPUT - void *bufptr (pointer to memory), int value (value to set to), size_t size (size of set chunk)
- * OUTPUT - void *bufptr (start of memory chunk set to value) */
-void *memset(void*, int, size_t);
+/**
+ * @brief Sets a block of memory to a given value.
+ *
+ * @param bufptr Pointer to the block of memory.
+ * @param value The value to set the block to.
+ * @param size The length of the block to set.
+ * @return Pointer to where `bufptr` points.
+ */
+void *memset(void *bufptr, int value, size_t size);
 
-/* memchr
- * PURPOSE - looks through a chunk of memory one by one for a value (the int)
- * INPUT - const void *ptr (pointer to memory), int value (value to search for), size_t size (size of searched chunk)
- * OUTPUT - void *strptr (pointer to first address that has the value, NULL if nothing is found) */
-void *memchr(const void*, int, size_t);
+/**
+ * @brief Looks through a block of memory to find the address of the given `value`.
+ *
+ * @param ptr Pointer to the block of memory.
+ * @param value The value to search for within the block.
+ * @param size The length of the block to search through.
+ * @return Pointer to where `value` was first found and `NULL` if not found within `size` bytes.
+ */
+void *memchr(const void *ptr, int value, size_t size);
 
-/* strlen
- * PURPOSE - return the length of a string (in chars)
- * INPUT - const char *str (string to be measured)
- * OUTPUT - size_t length (length of str) */
-size_t strlen(const char*);
+/**
+ * @brief Returns the length of the given string, in `char`s.
+ *
+ * @param str The string to be measured.
+ * @return The length of the string.
+ */
+size_t strlen(const char *str);
 
-/* strcmp
- * PURPOSE - Compares two strings (NOT memory chunks like memcmp). This includes literals, which is a bonus.
- * INPUT - const char *astr (string a), const char *bstr (string b)
- * OUTPUT - int result (-1 if string a is smaller, 1 if string b is smaller, and 0 if equal) */
-int strcmp(const char*, const char*);
+/**
+ * @brief Compares two strings (i.e. `NUL`-terminated blocks of memory) by ASCII value. This includes string literals.
+ *
+ * @param astr The first string to compare.
+ * @param bstr The second string to compare.
+ * @return -1 if `astr` is smaller, 1 if `bstr` is smaller, and 0 if they're equal.
+ */
+int strcmp(const char *astr, const char *bstr);
 
-/* strcpy
- * PURPOSE - move a string from srcstr to dststr
- * INPUT - char *dststr (destination string), const char *srcstr (source string)
- * OUTPUT - char *dststr (start of destination string)
- * EXCEPTION - if the dst string and src string overlap, strcpy is unpredictable and can cause major crashes.
- *             in that case, skill issue. */
-char *strcpy(char*, const char*);
+/**
+ * @brief Copies a string (i.e. `NUL`-terminated block of memory) from `srcstr` to `dststr`.
+ *
+ * @param dststr The destination string to copy to.
+ * @param srcstr The source string to copy from.
+ * @return A pointer to where `dststr` points.
+ * @warning If `dststr` and `srcstr` overlap, undefined behaviour occurs. Use `memmove()` and `strlen()` instead.
+ */
+char *strcpy(char *dststr, const char *srcstr);
 
-/* strcat
- * PURPOSE - concatenate two strings
- * INPUT - char *dststr (first string, also final string one this is done), const char *srcstr (second string)
- * OUTPUT - char *dststr (literally the same thing as dststr)
- * EXCEPTION - if srcstr or dststr are non-terminated, overlap, or can't fit in dststr, undefined behaviour occurs. */
-char *strcat(char*, const char*);
+/**
+ * @brief Concatenates the `srcstr` to `dststr` and keeps the output in `dststr`.
+ *
+ * @param dststr The destination string to concatenate to. (Note that this must be able to fit `srcstr` in its buffer).
+ * @param srcstr The source string to concatenate from.
+ * @return A pointer to where `dststr` points.
+ * @warning If `dststr` and `srcstr` overlap, don't terminate, or can't contain each other, undefined behaviour occurs.
+ */
+char *strcat(char *dststr, const char *srcstr);
 
-/* strchr
- * PURPOSE - return a pointer to the first instance of a character in a string
- * INPUT - const char *str (string to search), int value (value to search for)
- * OUTPUT - char *result (pointer to the first instance, NULL/0 if not found) */
-char *strchr(const char*, int);
+/**
+ * @brief Returns a pointer to the first instance of the given `value` character in the given `str`.
+ *
+ * @param str The string to search through.
+ * @param value The value to search for.
+ * @return A pointer to the first instance of `value` in `str`, and `NULL` if one can't be found.
+ */
+char *strchr(const char *str, int value);
 
-/* strncat
- * PURPOSE - concatenate two strings together, with only length amount of the second string included
- * INPUT - char *dststr (destination and first string), const char *srcstr (second string), size_t length (amount to cat)
- * OUTPUT - char *result (again, the same as dststr)
- * EXCEPTION - if srcstr or dststr are non-terminated, overlap, or can't fit in dststr, undefined behaviour occurs. */
-char *strncat(char *, const char *, size_t);
+/**
+ * @brief Concatenates the `srcstr` to `dststr` up to `length` characters, then keeps the output in `dststr`.
+ *
+ * @param dststr The destination string to concatenate to. (Note that this must be able to fit `srcstr` in its buffer).
+ * @param srcstr The source string to concatenate from.
+ * @param length The amount of characters to concatenate from `srcstr`.
+ * @return A pointer to where `dststr` points.
+ * @warning If `dststr` and `srcstr` overlap, don't terminate, or can't contain each other, undefined behaviour occurs.
+ */
+char *strncat(char *dststr, const char *srcstr, size_t length);
 
-/* strcspn
- * PURPOSE - find the index of the first instance of a character in the second string in the first
- * INPUT - const char *astr (string to get index for), const char *bstr (string to check against)
- * OUTPUT - int index (index in astr of the value) */
-int strcspn(const char *, const char *);
+/**
+ * @brief Returns the index of the first instance of a character from `bstr` in `astr`.
+ *
+ * @param astr The string to search through.
+ * @param bstr The string to check for characters from.
+ * @return The index of the first instance of a character from `bstr` in `astr`.
+ * @note This returns an index; use `strpbrk()` if you want a pointer.
+ */
+size_t strcspn(const char *astr, const char *bstr);
 
-/* strncmp
- * PURPOSE - Compares two strings (NOT memory chunks like memcmp) up until length size (or the end of the string)
- * INPUT - const char *astr (string a), const char *bstr (string b), size_t length
- * OUTPUT - int result (-1 if string a is smaller, 1 if string b is smaller, and 0 if equal) */
-int strncmp(const char*, const char*, size_t);
+/**
+ * @brief Compares two strings up until either `length` characters are reached or a string terminates.
+ *
+ * @param astr The first string to compare.
+ * @param bstr The second string to compare.
+ * @param length The length to compare for.
+ * @return -1 if `astr` is smaller, 1 if `bstr` is smaller, and 0 if they're equal or both exceed `length`.
+ */
+int strncmp(const char *astr, const char *bstr, size_t length);
 
-/* strncpy
- * PURPOSE - move a string length big from srcstr to dststr
- * INPUT - void *dststr (destination string), void *srcstr (source string), size_t length (length of moved string)
- * OUTPUT - void *dststr (start of destination string)
- * EXCEPTION - if the dst string and src string overlap, strncpy is unpredictable and can cause major crashes.
- *             in that case, skill issue. The same if size_t is larger than dststr. */
-char *strncpy(char*, const char*, size_t);
+/**
+ * @brief Copies a chunk of `length` characters from the start of `srcstr` to `dststr`.
+ *
+ * @param dststr The destination string to move characters to.
+ * @param srcstr The source string to take characters from.
+ * @param length The length to copy for.
+ * @return A pointer to where `dststr` points.
+ * @warning If `dststr` and `srcstr` overlap, don't terminate, or `length` is larger than `dststr`'s capacity,
+ * undefined behaviour occurs (most relevant, `dststr` may not be `NUL`-temrinated).
+ */
+char *strncpy(char *dststr, const char *srcstr, size_t length);
 
-/* strpbrk
- * PURPOSE - find a pointer to the first instance of a character in the second string in the first
- * INPUT - const char *astr (string to get index for), const char *bstr (string to check against)
- * OUTPUT - char *ptr (pointer to first instance of a bstr char in astr) */
-char *strpbrk(const char *, const char *);
+/**
+ * @brief Returns a pointer to the first instance of a character from `bstr` in `astr`.
+ *
+ * @param astr The string to search through.
+ * @param bstr The string to check for characters from.
+ * @return A pointer to the first instance of a character from `bstr` in `astr`.
+ * @note This returns a pointer; use `strcspn()` if you want an index.
+ */
+char *strpbrk(const char *astr, const char *bstr);
 
-/* strrchr
- * PURPOSE - return a pointer to the last instance of a character in a string
- * INPUT - const char *str (string to search), int value (value to search for)
- * OUTPUT - char *result (pointer to the last instance, NULL/0 if not found) */
-char *strrchr(const char*, int);
+/**
+ * @brief Returns a pointer to the last instance of a character in a string.
+ *
+ * @param str The string to search through.
+ * @param value The value to search for in `str`.
+ * @return A pointer to the last instance of `value` in `str`, and `NULL` otherwise.
+ */
+char *strrchr(const char *str, int value);
 
-/* strspn
- * PURPOSE - find the index of the first instance of a character NOT in the second string in the first
- * INPUT - const char *astr (string to get index from), const char *bstr (string to check against)
- * OUTPUT - int index (index in astr of the first value not in bstr) */
-int strspn(const char *, const char *);
+/**
+ * @brief Find the index of the first instance of a character in `astr` that's NOT from `bstr`.
+ *
+ * @param astr The string to search through.
+ * @param bstr The string to exclude characters from.
+ * @return The index of the first instance of a character NOT from `bstr` in `astr`.
+ */
+size_t strspn(const char *astr, const char *bstr);
 
-/* strstr
- * PURPOSE - find the pointer to the first instance of a substring in another string
- * INPUT - const char *supstr (the string to check through), const char *substr (the string to check for)
- * OUTPUT - char *index (the pointer to the first instance of substr in supstr) */
-char *strstr(const char *, const char *);
+/**
+ * @brief Returns a pointer to the first instance of a whole substring in another string.
+ *
+ * @param supstr The string to search through for `substr`.
+ * @param substr The string to search for in `supstr`.
+ * @return Returns a pointer to the first instance of `substr` in `supstr`, and `NULL` otherwise.
+ */
+char *strstr(const char *supstr, const char *substr);
 
-/* strtok
- * PURPOSE - tokenize a string (split it up into little pieces)
- * INPUT - char *str (string to tokenize), const char *delim (deliminations to tokenize with)
- * OUTPUT - char *str_next (I... I genuinely have no idea, I just followed a code flowchart) */
-char *strtok(char*, const char*);
+/**
+ * @brief Extracts the next token from a NUL-terminated string.
+ *
+ * On the first call, pass the string to tokenize in `str`. On subsequent calls,
+ * pass `NULL` to continue tokenizing the same string from where it left off.
+ *
+ * @param str Mutable string to tokenize on the first call, or `NULL` to continue.
+ * @param delim NUL-terminated string containing all delimiter characters.
+ * @return Pointer to the start of the next token, or `NULL` if no tokens remain.
+ * @warning Modifies `str` in place by overwriting delimiters with `'\0'` (do not pass string literals).
+ * @warning Not thread-safe or reentrant; uses internal static state.
+ */
+char *strtok(char *str, const char *delim);
 
-/* strdup
- * PURPOSE - duplicate a string and return a pointer to the duplicate
- * INPUT - const char *str
- * OUTPUT - char *dup_str */
-char *strdup(const char*);
+/**
+ * @brief Duplicates a string & returns a pointer to the duplicate.
+ *
+ * @param str The string to duplicate.
+ * @return The duplicated string's pointer.
+ * @note This new string is on the heap, so the caller must `free()` the pointer afterwards.
+ */
+char *strdup(const char *str);
 
-/* strndup
- * PURPOSE - duplicate a string up to a length and return a pointer to the duplicate
- * INPUT - const char *str, size_t len
- * OUTPUT - char *dup_str */
-char *strndup(const char*, size_t);
+/**
+ * @brief Duplicates a string up to `length` characters & returns a pointer to the duplicate.
+ *
+ * @param str The string to duplicate.
+ * @param len The length of string to duplicate.
+ * @return The duplicated string's pointer.
+ * @note This new string is on the heap, so the caller must `free()` the pointer afterwards.
+ */
+char *strndup(const char *str, size_t len);
 
 // string.h - This is one of the libc libraries, designed for easy handling of strings and major chunks of memory. It's one
 // of the major C libraries, and also one of the ropes of the "noose" C gives you to hang yourself. Segfault here we come!

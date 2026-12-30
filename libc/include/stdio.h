@@ -6,75 +6,120 @@
 
 #define EOF (-1) // EOF as in End Of File
 
-/* vprintf
- * PURPOSE - print string to screen with extar params formatted in
- * INPUT - const char *__restrict (string to be printed), va_list parameters
- * OUTPUT - int success_code
- * EXCEPTIONS - -1 outputted (see TODO in .c file) if any error
- * NOTE: vprintf (And all functions that use it) support ANSI escape characters now!
- * TODO: currently, it prints to the screen. While this is correct, we want vprintf to emulate
- * vfprintf, which prints to any stream necessary, instead of just writing to stdout/screen. */
-int vprintf(const char *__restrict, va_list);
+/**
+ * @brief Prints a formatted string to the screen using a `va_list` of arguments.
+ *
+ * @param fmt Format string to be printed.
+ * @param parameters Variable argument list containing values to format.
+ * @return Number of characters printed on success, or `-1` if an error occurs.
+ * @note Supports ANSI escape codes.
+ * TODO: Emulate `vfprintf` to support arbitrary output streams rather than hardcoding `stdout`/screen.
+ */
+int vprintf(const char *__restrict fmt, va_list parameters);
 
 /**
- * @brief Print a formatted string to the screen.
- *
- * @note Supports ANSI escape codes.
+ * @brief Prints a formatted string to the screen.
  *
  * @param fmt Format string to be printed.
  * @param ... Optional values to format into the string.
- * @return Number of characters printed on success, or -1 if an error occurs.
+ * @return Number of characters printed on success, or `-1` if an error occurs.
+ * @note Supports ANSI escape codes.
  */
 int printf(const char *__restrict fmt, ...);
 
-/* vsprintf
- * PURPOSE - parse and substitute a fomat string into the buffer based on the va_list given
- * INPUT - char *buffer, const char *__restrict (string to be printed), va_list parameters
- * OUTPUT - int success_code
- * EXCEPTIONS - -1 outputted (see TODO in .c file) if any error */
-int vsprintf(char *, const char *__restrict, va_list);
+/**
+ * @brief Formats a string using a `va_list` and writes the output into `buffer`.
+ *
+ * @param buffer Destination character buffer (must be large enough to hold the formatted result).
+ * @param fmt Format string to parse and substitute.
+ * @param parameters Variable argument list containing values to format.
+ * @return Number of characters written on success (excluding null terminator), or `-1` if an error occurs.
+ * @warning Does not check buffer bounds; prefer `vsnprintf()` when buffer size is limited.
+ */
+int vsprintf(char *buffer, const char *__restrict fmt, va_list parameters);
 
-/* sprintf
- * PURPOSE - parse and substitute a format string into the buffer based on the parameters given
- * INPUT - char *buffer, const char *__restrict (string to be printed), ... (anything to be formatted in)
- * OUTPUT - int success_code
- * EXCEPTIONS - -1 outputted (see TODO in .c file) if any error */
-int sprintf(char *, const char *__restrict, ...);
+/**
+ * @brief Formats a string and writes the output into `buffer`.
+ *
+ * @param buffer Destination character buffer (must be large enough to hold the formatted result).
+ * @param fmt Format string to parse and substitute.
+ * @param ... Optional values to format into the string.
+ * @return Number of characters written on success (excluding null terminator), or `-1` if an error occurs.
+ * @warning Does not check buffer bounds; prefer `snprintf()` when buffer size is limited.
+ */
+int sprintf(char *buffer, const char *__restrict fmt, ...);
 
-int vsnprintf(char *, size_t, const char *, va_list);
+/**
+ * @brief Formats a string using a `va_list` and writes up to `size` bytes into `buffer`.
+ *
+ * Always null-terminates `buffer` when `size > 0`.
+ *
+ * @param buffer Destination character buffer.
+ * @param size Maximum number of bytes to write (including the null terminator).
+ * @param fmt Format string to parse and substitute.
+ * @param parameters Variable argument list containing values to format.
+ * @return Number of characters that would have been written (excluding null terminator)
+ * if `size` were unlimited, or `-1` on error.
+ */
+int vsnprintf(char *buffer, size_t size, const char *fmt, va_list parameters);
 
-int snprintf(char *, size_t, const char *, ...);
+/**
+ * @brief Formats a string and writes up to `size` bytes into `buffer`.
+ *
+ * Always null-terminates `buffer` when `size > 0`.
+ *
+ * @param buffer Destination character buffer.
+ * @param size Maximum number of bytes to write (including the null terminator).
+ * @param fmt Format string to parse and substitute.
+ * @param ... Optional values to format into the string.
+ * @return Number of characters that would have been written (excluding null terminator)
+ * if `size` were unlimited, or `-1` on error.
+ */
+int snprintf(char *buffer, size_t size, const char *fmt, ...);
 
-/* putchar
- * PURPOSE - print a character to the screen
- * INPUT - int ic (integer version of character)
- * OUTPUT - int success_code (always ic) */
-int putchar(int);
+/**
+ * @brief Writes a single character to the screen.
+ *
+ * @param ic Character to print (passed as `int`, converted to `unsigned char`).
+ * @return The character written (`ic`), or `EOF` on error.
+ */
+int putchar(int ic);
 
-/* puts
- * PURPOSE - (for now) it's just printf with a \n at the end and no va_args
- * INPUT - const char *string (string to print)
- * OUTPUT - int success_code */
-int puts(const char *);
+/**
+ * @brief Writes a null-terminated string to the screen followed by a newline (`\n`).
+ *
+ * @param string Null-terminated string to print.
+ * @return Non-negative status code on success, or `EOF` on error.
+ */
+int puts(const char *string);
 
-/* getchar
- * PURPOSE - Recieving keyboard input from the user.
- * INPUT - NULL
- * OUTPUT - int character */
+/**
+ * @brief Reads the next character from keyboard input (`stdin`).
+ *
+ * @return The character read as an `unsigned char` cast to `int`, or `EOF` on error.
+ */
 int getchar(void);
 
-/* fgets
- * PURPOSE - Getting a set of (raw) characters from the keyboard
- * INPUT - char *buffer (buffer to write to), size_t size (size of the buffer)
- * OUTPUT - char *result (if the read was successful, it's the buffer, else it's empty) */
-char* fgets(char *, size_t);
+/**
+ * @brief Reads raw characters from keyboard input into `buffer` until a newline or `size - 1` characters are read.
+ *
+ * @param buffer Destination buffer to write input into.
+ * @param size Maximum size of `buffer` in bytes (including the null terminator).
+ * @return Pointer to `buffer` on success, or `NULL` if an error occurs or no characters were read.
+ * @note Standard C specifies `char *fgets(char *, int, FILE *)`; Nova currently reads directly
+ * from keyboard input without a `FILE *` stream.
+ */
+char* fgets(char *buffer, size_t size);
 
-/* scamf
- * PURPOSE - Getting a formatted input from the string
- * INPUT - const char *format (The format string for the read order), va_args (anything to be formatted up)
- * OUTPUT - int success_code (what it sounds like, yet again)
- * EXCEPTIONS - -1 outputted (see TODO in .c file) if any error */
-int scanf(const char *, ...);
+/**
+ * @brief Reads formatted input from keyboard input (`stdin`) according to `format`.
+ *
+ * @param format Format string specifying expected input patterns.
+ * @param ... Pointers to variables where parsed values will be stored.
+ * @return Number of input items successfully matched and assigned, or `EOF` (`-1`) if an error occurs
+ * before any conversion.
+ */
+int scanf(const char *format, ...);
 
 // stdio.h - This is possibly the most referenced file in all of C, as it manages outputs and inputs between the program and user.
 // It's primarily known for the universal debug, printf & scanf, and for its collection of %(whatever) format strings.

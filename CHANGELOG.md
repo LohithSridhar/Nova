@@ -1,7 +1,32 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
-###### yes i am using a decimal SemVer it just feels cleaner okay
+###### yes i am using a strange SemVer it'll be fixed soon i promise
+
+## Nova Quark [v0.1.9.5] - 30-Dec-2026
+### Added
+- A new name! (Quark)
+- Higher-half kernel mapping during boot, with a little switcheroo to kick it off
+- Physical Memory Manager (PMM) with a page-frame bitmap and small frame allocator
+- Virtual Memory Manager (VMM) with dynamic page allocation (no disk allocation yet!)
+- TLB invalidation using `invlpg` wherever page tables are modified
+- Per-task page directory creation and destruction for master threads (aka. tasks/processes)
+- `CR3` register switching in `context_switch()` to isolate threads from each other
+- `_isolated_` and `_kernel_` wrappers around `create_thread()` for isolated task address spaces
+- A GRUB parser that is literally only there for multiboot but it's cute and I like it
+- the `%u` fmt specifier (how did I not already have this???)
+- a Makefile option to sort my files by sizes so that I can regret my code choices
+- A full Doxygen documentation refactor (help me) so that my autocomplete actually works
+### Improved
+- Moved `enable_paging()`'s arch-dependent madness into `loader.s`
+- Cleaned up `link.ld` & `loader.s` and finally understood how linkerscript and assembly work (yay!)
+- Reworked the whole interrupt handler to avoid macros and to separate ISQs and ISRs (with/without errors)
+- Simplified the entire header file mess, again, for clangd to properly autocomplete
+- Optimized `printf()` a bit
+### Fixed
+- `make clean` deleting compiled libraries (i.e. `libk.a` and `libc.a`) for some dumb reason???
+- `abort()` failing to print on a newline and cutting its text across lines
+- A minor `unsigned char` typecast bug in `memchr()`
 
 ## Nova Muon [v0.1.9.4] - 26-Dec-2026
 ###### Bit of a long break, eh?

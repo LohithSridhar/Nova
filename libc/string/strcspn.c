@@ -1,6 +1,6 @@
 #include <string.h>
 
-int strcspn(const char *astr, const char *bstr) {
+size_t strcspn(const char *astr, const char *bstr) {
 	size_t astr_len = strlen(astr) - 1;
 	size_t bstr_len = strlen(bstr) - 1;
 	for (int i = 0; i < astr_len; i++) {
